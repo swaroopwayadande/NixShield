@@ -8,6 +8,7 @@ const ALLOWED = new Map([
   ['nft', ['/usr/sbin/nft', '/usr/bin/nft', '/sbin/nft']],
   ['iptables', ['/usr/sbin/iptables', '/sbin/iptables']],
   ['ip6tables', ['/usr/sbin/ip6tables', '/sbin/ip6tables']],
+  ['ss', ['/usr/bin/ss', '/bin/ss', '/usr/sbin/ss', '/sbin/ss']],
 ]);
 
 const ARG_PATTERN = /^[\w./:=@,-]+$/;

@@ -56,6 +56,15 @@ export async function runSshAudit() {
   return response.data.data;
 }
 
+export async function getFirewallAudit() {
+  return getData('/audit/firewall');
+}
+
+export async function runFirewallAudit() {
+  const response = await client.post('/audit/run/firewall', {});
+  return response.data.data;
+}
+
 export async function updateFindingStatus(id, status) {
   const response = await client.patch(`/findings/${id}/status`, { status });
   return response.data.data;

@@ -129,6 +129,8 @@ export function createScanService({ db, scanners, logger, moduleIds = DEFAULT_AU
         observations: result.observations || [],
         limitations: result.limitations || [],
         checks: (result.checks || []).map((item) => ({ ...item, module: moduleId })),
+        listeners: result.listeners || [],
+        meta: result.meta || null,
         findings: (result.findings || []).map((item) => ({ ...item, module: moduleId })),
       };
     } catch (error) {
@@ -139,6 +141,8 @@ export function createScanService({ db, scanners, logger, moduleIds = DEFAULT_AU
         observations: [],
         limitations: [error.message],
         checks: [],
+        listeners: [],
+        meta: null,
         findings: [
           {
             module: moduleId,
@@ -202,6 +206,8 @@ export function createScanService({ db, scanners, logger, moduleIds = DEFAULT_AU
               observations: result.observations,
               findingCount: stored.filter((item) => item.module === result.moduleId).length,
               checks: summarizeChecks(storedChecks.filter((item) => item.module === result.moduleId)),
+              listeners: result.listeners || [],
+              meta: result.meta || null,
             },
           ]),
         ),

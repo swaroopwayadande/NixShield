@@ -107,6 +107,7 @@ To                         Action      From
       ['nft', ['list', 'ruleset']],
       ['iptables', ['-S']],
       ['ip6tables', ['-S']],
+      ['ss', ['-tulpen']],
     ]);
     expect(result.findings.some((item) => item.title.includes('mysql'))).toBe(true);
     expect(result.observations.some((item) => item.result === 'iptables')).toBe(true);

@@ -91,8 +91,12 @@ as the host firewall. It:
 - handles permission-denied and missing-tool states;
 - avoids duplicate findings for the same policy.
 
-Phase 3 adds `ss -tulpen` network-exposure analysis, bind-address
-classification, and the dedicated Firewall page.
+Phase 3 stores eight firewall checks with stable IDs `FW-001` through
+`FW-008`. It selects the implementation actually enforcing policy, records
+default inbound and outbound policy, unrestricted accepts, IPv6 coverage, policy
+readability, and wildcard versus loopback listeners from `ss -tulpen`. The
+dedicated Firewall page reads `GET /api/audit/firewall`. Unreadable policy is
+stored as `ERROR`, never as a pass.
 
 ## Scoring
 

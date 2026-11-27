@@ -1,3 +1,5 @@
+import { evaluateFirewallChecks, parseSsListeners } from '../modules/firewall/firewallChecks.js';
+
 const REFERENCE = 'https://wiki.nftables.org/wiki-nftables/index.php/Quick_reference-nftables_in_10_minutes';
 
 const SENSITIVE_PORTS = {
@@ -545,16 +547,41 @@ function assessManagedRules(findings, implementation, incoming, outgoing, rules)
 
 export async function auditFirewall({ run } = {}) {
   if (!run) throw new Error('Firewall auditor requires a command runner.');
-  const [ufw, nft, iptables, ip6tables] = await Promise.all([
+  const [ufw, nft, iptables, ip6tables, sockets] = await Promise.all([
     run('ufw', ['status', 'verbose']),
     run('nft', ['list', 'ruleset']),
     run('iptables', ['-S']),
     run('ip6tables', ['-S']),
+    run('ss', ['-tulpen']),
   ]);
-  return evaluateFirewall({
+  const snapshots = {
     ufw: commandText(ufw),
     nft: commandText(nft),
     iptables: commandText(iptables),
     ip6tables: commandText(ip6tables),
+  };
+  const evaluated = evaluateFirewall(snapshots);
+  const parsed = {
+    ufw: ufw.availability === 'ok' ? parseUfwStatus(ufw.stdout) : null,
+    nft: nft.availability === 'ok' ? parseNftRuleset(nft.stdout) : null,
+    ip4: iptables.availability === 'ok' ? parseIptablesSave(iptables.stdout) : null,
+    ip6: ip6tables.availability === 'ok' ? parseIptablesSave(ip6tables.stdout) : null,
+  };
+  const listeners = sockets.availability === 'ok' ? parseSsListeners(sockets.stdout) : [];
+  const checks = evaluateFirewallChecks({
+    ...snapshots,
+    parsed,
+    listeners,
   });
+  return {
+    ...evaluated,
+    checks,
+    listeners,
+    meta: {
+      socketInventory: {
+        availability: sockets.availability,
+        count: listeners.length,
+      },
+    },
+  };
 }

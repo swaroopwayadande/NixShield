@@ -143,7 +143,7 @@ export function OverviewPage() {
                 <ModuleCard
                   key={module.id}
                   module={module}
-                  href={module.id === 'ssh' ? '/ssh' : undefined}
+                  href={module.id === 'ssh' ? '/ssh' : module.id === 'firewall' ? '/firewall' : undefined}
                 />
               ))}
             </div>

@@ -14,7 +14,7 @@ import { NavLink, Outlet } from 'react-router-dom';
 const NAV = [
   { to: '/', label: 'Overview', icon: LayoutDashboard, end: true },
   { to: '/ssh', label: 'SSH Security', icon: TerminalSquare },
-  { label: 'Firewall Security', icon: Flame, upcoming: 'Phase 3' },
+  { to: '/firewall', label: 'Firewall Security', icon: Flame },
   { label: 'Findings', icon: ListChecks, upcoming: 'Phase 4' },
   { label: 'Audit History', icon: History, upcoming: 'Phase 4' },
   { label: 'Reports', icon: FileText, upcoming: 'Phase 5' },

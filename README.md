@@ -16,7 +16,7 @@ timeouts, output limits, and loopback-only binding.
 | Dashboard shell and Overview | Complete |
 | SSH check-result engine (PASS/FAIL/WARNING/ERROR/SKIPPED/NOT_APPLICABLE) | Complete |
 | SSH page with stable check IDs and evidence | Complete |
-| Firewall audit engine | Working engine; dedicated page arrives in Phase 3 |
+| Firewall check-result engine and network-exposure page | Complete |
 | Findings workflow and SQLite history | Working from earlier phases |
 | JSON / HTML / PDF reports | Working; CSV and report UI arrive in Phase 5 |
 | User and file-permission engines | Code retained but disabled by `AUDIT_MODULES` |
@@ -123,6 +123,8 @@ Errors use:
 | GET | `/api/audit/overview` | Score, counts, module status, system, history |
 | GET | `/api/audit/ssh` | Latest SSH scan with stored check results |
 | POST | `/api/audit/run/ssh` | Run the read-only audit and return SSH results |
+| GET | `/api/audit/firewall` | Latest firewall scan, checks, and listeners |
+| POST | `/api/audit/run/firewall` | Run the read-only audit and return firewall results |
 | POST | `/api/scans` | Run all enabled read-only audits |
 | GET | `/api/scans` | Audit history |
 | GET | `/api/scans/:id` | Audit detail with findings |
@@ -133,10 +135,11 @@ Errors use:
 | GET | `/api/reports/:id/html` | HTML report |
 | GET | `/api/reports/:id/pdf` | PDF report |
 
-`/api/audit/firewall`, `/api/history*`, and CSV export arrive with Phases 3–5.
-The SSH check-result engine stores 14 checks with stable IDs (`SSH-001` to
-`SSH-014`). A check that cannot run is stored as `ERROR`, `SKIPPED`, or
-`NOT_APPLICABLE`; it is never reported as a pass.
+`/api/history*` and CSV export arrive with Phases 4–5. The SSH engine stores 14
+checks (`SSH-001`–`SSH-014`) and the firewall engine stores 8 checks
+(`FW-001`–`FW-008`) plus a `ss -tulpen` listener inventory. A check that cannot
+run is stored as `ERROR`, `SKIPPED`, or `NOT_APPLICABLE`; it is never reported as
+a pass.
 
 ## Testing
 
