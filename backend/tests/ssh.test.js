@@ -7,7 +7,7 @@ import { auditSsh, loadSshdFiles, parseSshdTestOutput } from '../src/scanners/ss
 const tempDirs = [];
 
 function makeDir() {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lsa-ssh-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nixshield-ssh-'));
   tempDirs.push(dir);
   return dir;
 }

@@ -30,8 +30,8 @@ export function AppShell() {
             <ShieldCheck aria-hidden="true" size={20} />
           </span>
           <div>
-            <p className="text-xs tracking-[0.18em] text-cyan-300/80">LSA</p>
-            <p className="text-sm font-semibold text-white">Linux Security Auditor</p>
+            <p className="text-xs tracking-[0.18em] text-cyan-300/80">NS</p>
+            <p className="text-sm font-semibold text-white">NixShield</p>
           </div>
         </div>
 

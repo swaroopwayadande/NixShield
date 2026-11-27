@@ -1,9 +1,9 @@
 {
-  "name": "linux-security-auditor",
+  "name": "nixshield",
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Read-only Linux defensive security auditor for SSH, firewall, accounts, and file permissions.",
+  "description": "Read-only Linux defensive security auditor for SSH and firewall configuration and exposure.",
   "engines": {
     "node": ">=20"
   },

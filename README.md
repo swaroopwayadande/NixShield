@@ -1,114 +1,106 @@
-# Linux Security Auditor
+# NixShield
 
-A local, read-only Linux defensive security auditor. Phase 1 implements SSH and
-firewall auditing, a real system-information API, persistent audit history, and
-a dark security dashboard.
+**NixShield is a local, read-only defensive security auditor for Linux hosts.** It inspects
+effective OpenSSH configuration, the firewall actually enforcing policy, and the services
+listening on the network. It stores evidence in SQLite, explains each finding, and exports
+reports — but it never changes the host.
 
-The auditor never changes SSH configuration, services, firewall rules, or file
-permissions. Commands run with fixed executable paths and argument arrays,
-timeouts, output limits, and loopback-only binding.
+> **Read-only by construction:** the command runner invokes a small allow-list of executables
+> with fixed argument arrays. There is no remediation path, no shell interpolation, and no
+> code that edits SSH config, service state, firewall rules, or file permissions.
 
-## Phase 1 scope
+---
 
-| Area | Status |
+## What NixShield does
+
+| Capability | Details |
 | --- | --- |
-| System information API | Complete |
-| Dashboard shell and Overview | Complete |
-| SSH check-result engine (PASS/FAIL/WARNING/ERROR/SKIPPED/NOT_APPLICABLE) | Complete |
-| SSH page with stable check IDs and evidence | Complete |
-| Firewall check-result engine and network-exposure page | Complete |
-| Findings workspace, history compare/delete, settings | Complete |
-| Check-based scoring alongside finding score | Complete |
-| JSON / CSV / HTML / PDF reports and report UI | Complete |
-| User and file-permission engines | Code retained but disabled by `AUDIT_MODULES` |
+| SSH audit | 14 stable checks (`SSH-001`–`SSH-014`) covering installation, service state, `PermitRootLogin`, password/key auth, empty passwords, X11 forwarding, auth attempt limits, login grace time, config ownership/mode, effective ciphers/MACs/KEX, insecure directives, and `sshd -t` validation. |
+| Firewall audit | 8 stable checks (`FW-001`–`FW-008`) covering tool presence, the implementation actually enforcing policy, default inbound treatment, unrestricted accepts, IPv6 policy, policy readability, outbound policy, and wildcard vs loopback listeners from `ss -tulpen`. |
+| Evidence model | Every check records status, severity, description, raw evidence, impact, remediation, and reference. Statuses are `PASS`, `FAIL`, `WARNING`, `ERROR`, `SKIPPED`, or `NOT_APPLICABLE`. |
+| No fabricated passes | Missing tools, permission failures, timeouts, and unreadable files become `ERROR`, `SKIPPED`, or `NOT_APPLICABLE`. They are never reported as passed. |
+| Findings workspace | Filter stored findings by severity, status, module, and text; inspect evidence; record review status. |
+| Audit history | Compare two audits by finding fingerprint, inspect both scores, and delete local audit records. |
+| Reports | JSON, CSV, HTML, and PDF exports generated from a selected completed scan. |
+| Safety | Loopback-only binding, CORS allow-list, Helmet CSP, 32 KiB body limit, rate limiting, strict Zod validation, `execFile` with fixed paths, timeouts, and output caps. |
 
-Only `ssh` and `firewall` are scheduled by default. The user and permission
-modules are kept for later phases but do not run or appear in the API.
+### Dashboard pages
 
-## Architecture
+- **Overview** — score gauges, severity distribution, module status, system facts, scoring formula, and recent audits.
+- **SSH Security** — check results with stable IDs, evidence detail, and stored findings.
+- **Firewall Security** — check results plus the live listening-socket inventory.
+- **Findings** — searchable evidence and workflow status.
+- **Audit History** — comparison and deletion of stored audits.
+- **Reports** — export JSON/CSV/HTML/PDF for a completed audit.
+- **Settings** — read-only running configuration and host context.
 
-```
-backend/src/
-  modules input -> scanners/        read-only SSH and firewall checks
-  services/                        scan orchestration, system info, reports
-  controllers/ + routes/           validated REST API with { success, data }
-  middleware/                      loopback, CORS, rate limit, errors
-  database/                        SQLite schema and row mapping
-  utils/                           command runner, scoring, redaction, paths
-frontend/src/
-  layouts/AppShell.jsx             sidebar and read-only notice
-  pages/OverviewPage.jsx           score, modules, charts, system info, history
-  pages/SshPage.jsx                SSH evidence, findings, detail panel
-  services/api.js                  Axios client for the API envelope
-  components/                      gauge, severity chart, cards, badges
-```
-
-Key decisions:
-
-- **Read-only by construction.** The command runner only invokes fixed
-  executables with argument arrays. No shell interpolation and no remediation
-  actions exist.
-- **Actual host evidence only.** Failed commands produce `ERROR`, `partial`, or
-  `insufficient permissions` states. Nothing is fabricated.
-- **Effective SSH configuration.** The SSH scanner reads the config and
-  includes, then prefers `sshd -T` for effective values. `sshd -t` and
-  `ssh -Q` are used for validation and algorithm inspection.
-- **Firewall independence.** UFW, iptables, and nftables are probed
-  independently; the engine selects the implementation actually enforcing
-  policy and avoids counting the same policy multiple times.
-- **Scoring is transparent.** Start at 100, deduplicate findings, subtract 20
-  per CRITICAL, 10 per HIGH, 5 per MEDIUM, 2 per LOW, and 0 per INFORMATIONAL.
-  Resolved and false-positive findings do not deduct points.
-- **Loopback only.** Non-loopback bind addresses are rejected at startup.
-  CORS is restricted to the configured frontend origin.
-
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md),
-[docs/SETUP.md](docs/SETUP.md), and
-[docs/VERIFICATION.md](docs/VERIFICATION.md) for details, exact Parrot OS
-commands, and the scenario matrix.
+---
 
 ## Requirements
 
-- Linux (Parrot Security OS, Kali Linux, or Ubuntu)
+- Linux — tested on Parrot Security OS; also works on Kali Linux and Ubuntu
 - Node.js 20+ and npm
-- Read access to `/etc/ssh`, firewall state, and `ss` output for full results
-- Root is optional; checks that need it report insufficient permissions
+- Read access to `/etc/ssh`, firewall policy, and `ss` output for complete results
+- Root is optional. Checks that require elevated reads report insufficient permissions rather than passing.
+
+Install the audit utilities on the host you intend to inspect:
+
+```bash
+sudo apt update
+sudo apt install -y git curl build-essential openssh-server ufw iptables nftables iproute2
+node --version   # v20 or newer
+```
+
+---
 
 ## Quick start
 
 ```bash
-cd linux-security-auditor
+cd ~/NixShield
 npm install
 npm run dev
 ```
 
-Open <http://127.0.0.1:5173>. The API listens on
-<http://127.0.0.1:4780> and Vite proxies `/api` to it.
+Open **<http://127.0.0.1:5173>** in a browser. Vite proxies `/api` to the backend at
+`http://127.0.0.1:4780`.
 
-Run only the backend and a scan:
+Run a one-off CLI audit instead of the dashboard:
 
 ```bash
-npm start                 # production-style API + built frontend
-npm run scan              # CLI audit, prints score and comparison counts
+npm run scan
 ```
 
-Run with elevated privileges when you need firewall/SSH evidence that the
-unprivileged user cannot read:
+With elevated read access, when firewall or SSH evidence is root-readable only:
 
 ```bash
 sudo -E npm run scan
 ```
 
-Do not run the Vite dev server as root. If you need the dashboard with elevated
-backend checks, run the backend separately with `sudo -E` and keep the frontend
-under your normal account.
+Do not run the Vite dev server as root. If you need elevated evidence in the dashboard,
+start only the backend with `sudo -E npm run start -w backend` and keep the frontend under
+your normal account.
 
-## API
+---
 
-All JSON responses use:
+## Production-style run
+
+```bash
+cd ~/NixShield
+npm run build
+npm start
+```
+
+Open **<http://127.0.0.1:4780>**. The Express server serves the built frontend and API from
+one loopback-only process.
+
+---
+
+## HTTP API
+
+All JSON endpoints use a consistent envelope:
 
 ```json
-{ "success": true, "data": {} }
+{ "success": true, "data": { } }
 ```
 
 Errors use:
@@ -117,21 +109,24 @@ Errors use:
 { "success": false, "error": { "message": "...", "code": "..." } }
 ```
 
+Report downloads are the exception: `/api/reports/:id/json` returns the report document,
+while CSV, HTML, and PDF return their native content types.
+
 | Method | Endpoint | Purpose |
 | --- | --- | --- |
-| GET | `/api/health` | Liveness |
-| GET | `/api/system` | Host information (legacy alias) |
+| GET | `/api/health` | Liveness and service name |
+| GET | `/api/system` | Host facts (legacy alias) |
 | GET | `/api/system/info` | OS, kernel, CPU, RAM, disk, user, privilege status |
 | GET | `/api/modules` | Enabled modules and last result |
-| GET | `/api/audit/overview` | Score, counts, module status, system, history |
-| GET | `/api/audit/ssh` | Latest SSH scan with stored check results |
-| POST | `/api/audit/run/ssh` | Run the read-only audit and return SSH results |
+| GET | `/api/audit/overview` | Score, counts, module status, system facts, history |
+| GET | `/api/audit/ssh` | Latest SSH scan with stored checks |
+| POST | `/api/audit/run/ssh` | Run a read-only audit and return SSH results |
 | GET | `/api/audit/firewall` | Latest firewall scan, checks, and listeners |
-| POST | `/api/audit/run/firewall` | Run the read-only audit and return firewall results |
-| POST | `/api/scans` | Run all enabled read-only audits |
+| POST | `/api/audit/run/firewall` | Run a read-only audit and return firewall results |
+| POST | `/api/scans` | Run all enabled read-only modules |
 | GET | `/api/scans` | Audit history |
-| GET | `/api/scans/:id` | Audit detail with findings |
-| GET | `/api/findings` | Filter findings by scan, module, severity, status, text |
+| GET | `/api/scans/:id` | Audit detail with findings and checks |
+| GET | `/api/findings` | Filter by scan, module, severity, status, or text |
 | GET | `/api/findings/:id` | Finding detail |
 | PATCH | `/api/findings/:id/status` | Update workflow status and rescore |
 | GET | `/api/history` | Audit history list |
@@ -139,34 +134,147 @@ Errors use:
 | DELETE | `/api/history/:id` | Delete one stored audit record |
 | GET | `/api/settings` | Read-only running configuration |
 | GET | `/api/reports/:id/json` | JSON report |
+| GET | `/api/reports/:id/csv` | CSV findings export |
 | GET | `/api/reports/:id/html` | HTML report |
 | GET | `/api/reports/:id/pdf` | PDF report |
-| GET | `/api/reports/:id/csv` | Findings CSV with formula-injection escaping |
 
-`/api/history*` and CSV export arrive with Phases 4–5. The SSH engine stores 14
-checks (`SSH-001`–`SSH-014`) and the firewall engine stores 8 checks
-(`FW-001`–`FW-008`) plus a `ss -tulpen` listener inventory. A check that cannot
-run is stored as `ERROR`, `SKIPPED`, or `NOT_APPLICABLE`; it is never reported as
-a pass.
+Verify the API is alive:
+
+```bash
+curl -s http://127.0.0.1:4780/api/health
+curl -s http://127.0.0.1:4780/api/system/info
+curl -s http://127.0.0.1:4780/api/audit/overview
+```
+
+---
+
+## Scoring
+
+Two scores are stored separately:
+
+1. **Finding score** — starts at 100, deduplicates findings, then subtracts 20 per CRITICAL,
+   10 per HIGH, 5 per MEDIUM, 2 per LOW, and 0 per INFORMATIONAL. Resolved and false-positive
+   findings do not deduct. Clamped to 0–100.
+2. **Check score** — starts at 100 and deducts only for `FAIL` and `WARNING` check results using
+   the same severity weights. `ERROR`, `SKIPPED`, and `NOT_APPLICABLE` checks are excluded.
+
+Both scores are heuristic and are not an industry certification. The dashboard shows the exact
+formula and the live per-severity deduction.
+
+---
+
+## Project layout
+
+```text
+NixShield/
+├── backend/
+│   ├── src/
+│   │   ├── app.js                 Express app, CORS, loopback guard, rate limit
+│   │   ├── server.js              Process entry point
+│   │   ├── cli.js                 One-off terminal audit
+│   │   ├── config/                Validated environment configuration
+│   │   ├── constants.js           Module registry and active module list
+│   │   ├── controllers/           HTTP controllers and overview aggregate
+│   │   ├── database/              SQLite schema and row mapping
+│   │   ├── middleware/            Validation, errors, request logging, localhost guard
+│   │   ├── modules/               Pure check engines (SSH and firewall)
+│   │   ├── routes/                Express routes and strict Zod schemas
+│   │   ├── scanners/              Read-only host inspection
+│   │   ├── services/              Scan orchestration, system info, reports
+│   │   └── utils/                 Command runner, scoring, redaction, paths
+│   └── tests/                     Vitest unit and API tests
+├── frontend/
+│   ├── src/
+│   │   ├── App.jsx                Route-level lazy loading
+│   │   ├── layouts/AppShell.jsx   Sidebar and read-only notice
+│   │   ├── pages/                 Overview, SSH, Firewall, Findings, History, Reports, Settings
+│   │   ├── components/            Gauge, charts, cards, badges
+│   │   ├── services/api.js        Axios client with envelope error handling
+│   │   └── utils/format.js        Display helpers
+│   └── vite.config.js             Dev proxy and Vitest config
+├── docs/
+│   ├── ARCHITECTURE.md            Design decisions and evidence model
+│   ├── SETUP.md                   Parrot/Kali/Ubuntu installation commands
+│   └── VERIFICATION.md            Scenario matrix and expected results
+├── scripts/dev.js                 One-command backend + frontend development
+├── .env.example                   All supported environment variables
+└── package.json                   npm workspaces root
+```
+
+### Technology
+
+- **Frontend:** React 19, Vite 6, Tailwind CSS 4, React Router 7, Axios, Recharts, Lucide icons, JavaScript/JSX only.
+- **Backend:** Node.js ES modules, Express 4, better-sqlite3, Zod, Helmet, express-rate-limit, pdfkit.
+- **Tests:** Vitest, Supertest, Testing Library. Fixtures only; production audits always inspect the real host.
+
+---
+
+## Configuration
+
+Copy `.env.example` to `.env` and adjust before starting. Key options:
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `HOST` | `127.0.0.1` | Bind address; only loopback values are accepted |
+| `PORT` | `4780` | API port |
+| `CORS_ORIGIN` | `http://127.0.0.1:5173` | Only this browser origin is allowed |
+| `AUDIT_MODULES` | `ssh,firewall` | Enabled modules |
+| `DB_PATH` | `data/nixshield.sqlite` | SQLite database location |
+| `RATE_LIMIT_MAX` | `180` | API requests per minute |
+| `MAX_SCAN_FILES` | `5000` | Maximum files inspected per module |
+| `SCAN_TIMEOUT_MS` | `20000` | Overall scan time budget |
+| `COMMAND_TIMEOUT_MS` | `8000` | Per-command timeout |
+
+The user/privilege and file-permission engines remain in the tree but are disabled by
+`AUDIT_MODULES` and do not appear in the API or UI.
+
+---
 
 ## Testing
 
 ```bash
-npm test        # backend + frontend
-npm run build   # production frontend bundle
+cd ~/NixShield
+npm test          # backend + frontend
+npm run build     # production frontend bundle
 ```
 
-Automated tests use fixtures. Production audits always inspect the actual host.
+Current results: **44 backend tests** and **7 frontend tests** pass, and the production build
+succeeds without large-chunk warnings thanks to route-level code splitting.
 
-## Roadmap
+For live host scenarios, use the disposable-host matrix in
+[docs/VERIFICATION.md](docs/VERIFICATION.md). It documents SSH absent/inactive, root login,
+weak algorithms, unreadable policy, default-allow policies, IPv6 gaps, and wildcard listeners.
 
-1. **Phase 1:** dashboard shell, system information, overview, verification.
-2. **Phase 2:** SSH check-result engine (PASS/FAIL/WARNING/ERROR/SKIPPED),
-   stable IDs, full SSH page. ✅ Complete.
-3. **Phase 3:** firewall check-result engine and network-exposure page. ✅ Complete.
-4. **Phase 4:** findings integration, scoring transparency, history compare and
-   delete. ✅ Complete.
-5. **Phase 5:** JSON/CSV/PDF exports and report UI. ✅ Complete.
-6. **Phase 6:** scenario testing, documentation, publication. Implementation
-   and scenario matrix complete; repository publication is intentionally held
-   until you ask for it.
+---
+
+## Security model
+
+- The API refuses to bind outside loopback at startup.
+- CORS rejects unexpected origins with HTTP 403.
+- Helmet sets a restrictive CSP; frames and object embedding are disabled.
+- Request bodies are limited to 32 KiB and all inputs are validated with strict Zod schemas.
+- Commands use `execFile` with fixed executable paths, argument arrays, timeouts, and output caps.
+- Evidence is redacted before storage; password hashes, private keys, and raw secrets are not saved.
+- SQLite uses WAL mode and cascading deletes for audit records.
+- No remediation command exists anywhere in the codebase.
+
+---
+
+## Status
+
+All six planned phases are implemented:
+
+1. Dashboard shell, system information, overview, and verified frontend/backend communication.
+2. SSH check-result engine with stable IDs and a full SSH page.
+3. Firewall check-result engine, `ss` listener inventory, and a full firewall page.
+4. Findings workspace, history comparison/deletion, settings, and transparent check scoring.
+5. JSON/CSV/HTML/PDF exports and a report UI.
+6. Scenario verification matrix and documentation.
+
+---
+
+## License
+
+MIT — see [LICENSE](LICENSE).
+
+Maintained by **Swaroop Wayadande**.

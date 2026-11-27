@@ -76,7 +76,7 @@ export function loadConfig(env = process.env) {
     host,
     port,
     env: env.NODE_ENV || 'development',
-    dbPath: env.DB_PATH || path.join(projectRoot, 'data', 'lsa.sqlite'),
+    dbPath: env.DB_PATH || path.join(projectRoot, 'data', 'nixshield.sqlite'),
     reportsDir: env.REPORTS_DIR || path.join(projectRoot, 'reports'),
     corsOrigin: env.CORS_ORIGIN || 'http://127.0.0.1:5173',
     auditModules: auditModules(env.AUDIT_MODULES),

@@ -14,7 +14,7 @@ const SEVERITY_COLOR = {
 export function buildReport(scan) {
   return {
     generatedAt: new Date().toISOString(),
-    product: 'Linux Security Auditor',
+    product: 'NixShield',
     methodology: scan.summary?.methodology || '',
     scan: {
       id: scan.id,
@@ -103,7 +103,7 @@ export function renderReportHtml(report) {
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <title>LSA report ${escapeHtml(report.scan.id)}</title>
+  <title>NS report ${escapeHtml(report.scan.id)}</title>
   <style>
     body { margin: 0; font-family: "Segoe UI", sans-serif; color: #142033; background: #f4f7fb; }
     main { max-width: 920px; margin: 0 auto; padding: 32px 20px 64px; }
@@ -124,7 +124,7 @@ export function renderReportHtml(report) {
 </head>
 <body>
 <main>
-  <p class="muted">Linux Security Auditor · read-only report</p>
+  <p class="muted">NixShield · read-only report</p>
   <h1>Security audit report</h1>
   <p class="muted">${escapeHtml(host.distribution || 'Linux')} · ${escapeHtml(host.hostname || '')} · ${escapeHtml(report.scan.completedAt || report.scan.startedAt || '')}</p>
   <div class="score">${escapeHtml(report.scan.score ?? 'n/a')}</div>
@@ -161,7 +161,7 @@ export async function renderReportPdf(report) {
     doc.on('error', reject);
   });
   const host = report.scan.host || {};
-  doc.fontSize(20).text('Linux Security Auditor');
+  doc.fontSize(20).text('NixShield');
   doc.moveDown(0.3);
   doc.fontSize(11).fillColor('#334155').text('Read-only defensive audit report');
   doc.fillColor('#111827');

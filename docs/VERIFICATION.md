@@ -35,7 +35,7 @@ host. After each change, run `npm run scan` or use the dashboard's
 ## Automated verification
 
 ```bash
-cd ~/linux-security-auditor
+cd ~/nixshield
 npm test        # 44 backend + 7 frontend checks
 npm run build   # production bundle
 ```

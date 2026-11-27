@@ -7,7 +7,7 @@ import { auditPermissions } from '../src/scanners/permissions.js';
 const tempDirs = [];
 
 function makeDir() {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lsa-perm-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nixshield-perm-'));
   tempDirs.push(dir);
   return dir;
 }
@@ -22,8 +22,8 @@ function baseOptions(overrides) {
     sensitiveFiles: [],
     suidPaths: [],
     sshHomes: [],
-    passwdPath: path.join(os.tmpdir(), 'lsa-missing-passwd'),
-    groupPath: path.join(os.tmpdir(), 'lsa-missing-group'),
+    passwdPath: path.join(os.tmpdir(), 'nixshield-missing-passwd'),
+    groupPath: path.join(os.tmpdir(), 'nixshield-missing-group'),
     maxFiles: 100,
     timeoutMs: 5000,
     ...overrides,

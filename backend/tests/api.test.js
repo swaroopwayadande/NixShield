@@ -8,8 +8,8 @@ import { openDatabase } from '../src/database/db.js';
 import { createScanService } from '../src/services/scanService.js';
 import { createLogger } from '../src/utils/logger.js';
 
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lsa-api-'));
-const db = openDatabase(path.join(dir, 'lsa.sqlite'));
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nixshield-api-'));
+const db = openDatabase(path.join(dir, 'nixshield.sqlite'));
 const logger = createLogger();
 
 function moduleResult(findings, checkId = 'CHK-001') {
@@ -162,7 +162,7 @@ describe('HTTP API', () => {
     expect(created.body.data.scan.comparison.newCount).toBe(1);
     expect(created.body.data.scan.comparison.resolvedCount).toBe(0);
 
-    const again = openDatabase(path.join(dir, 'lsa.sqlite'));
+    const again = openDatabase(path.join(dir, 'nixshield.sqlite'));
     const count = again.prepare('SELECT COUNT(*) AS count FROM findings WHERE scan_id = ?').get(scanId);
     expect(count.count).toBe(3);
     again.close();

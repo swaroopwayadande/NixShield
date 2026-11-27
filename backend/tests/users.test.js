@@ -8,7 +8,7 @@ import { parseGroup, parsePasswd, parseShadowStates } from '../src/utils/account
 const tempDirs = [];
 
 function makeDir() {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lsa-users-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nixshield-users-'));
   tempDirs.push(dir);
   return dir;
 }

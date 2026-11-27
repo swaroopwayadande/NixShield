@@ -25,7 +25,7 @@ export function createApiController({ db, scans, config = {} }) {
     health(req, res) {
       sendSuccess(res, {
         status: 'ok',
-        service: 'linux-security-auditor',
+        service: 'nixshield',
         time: new Date().toISOString(),
       });
     },
@@ -292,13 +292,13 @@ export function createApiController({ db, scans, config = {} }) {
           if (format === 'csv') {
             res
               .type('text/csv')
-              .setHeader('Content-Disposition', `attachment; filename="lsa-${scan.id}.csv"`)
+              .setHeader('Content-Disposition', `attachment; filename="nixshield-${scan.id}.csv"`)
               .send(renderReportCsv(report));
             return;
           }
           const pdf = await renderReportPdf(report);
           res.setHeader('Content-Type', 'application/pdf');
-          res.setHeader('Content-Disposition', `attachment; filename="lsa-${scan.id}.pdf"`);
+          res.setHeader('Content-Disposition', `attachment; filename="nixshield-${scan.id}.pdf"`);
           res.send(pdf);
         } catch (error) {
           next(error);

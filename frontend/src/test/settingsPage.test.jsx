@@ -21,7 +21,7 @@ describe('Settings page', () => {
       scanTimeoutMs: 20000,
       commandTimeoutMs: 8000,
       readOnly: true,
-      database: '/tmp/lsa.sqlite',
+      database: '/tmp/nixshield.sqlite',
     });
     getSystemInfo.mockResolvedValue({
       hostname: 'parrot',
