@@ -13,6 +13,7 @@ export function errorHandler(logger) {
     const status = error instanceof AppError ? error.status : 500;
     if (status >= 500) logger.error('request error', { path: req.path, error: error.message });
     res.status(status).json({
+      success: false,
       error: {
         message: status >= 500 ? 'Internal server error.' : error.message,
         code: error.code || 'INTERNAL',

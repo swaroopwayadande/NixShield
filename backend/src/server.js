@@ -10,12 +10,18 @@ const logger = createLogger();
 const db = openDatabase(config.dbPath);
 writeSettings(db, {
   bind_host: config.host,
+  audit_modules: config.auditModules.join(','),
   max_scan_files: config.maxScanFiles,
   scan_timeout_ms: config.scanTimeoutMs,
   sensitive_paths: config.sensitivePaths.join(','),
   suid_paths: config.suidPaths.join(','),
 });
-const scans = createScanService({ db, scanners: createScanners(config), logger });
+const scans = createScanService({
+  db,
+  scanners: createScanners(config),
+  logger,
+  moduleIds: config.auditModules,
+});
 const app = createApp({ config, db, scans, logger });
 
 const server = app.listen(config.port, config.host, () => {

@@ -1,41 +1,111 @@
 import { MODULES } from '../constants.js';
 import { AppError } from '../utils/errors.js';
+import { sendSuccess } from '../utils/response.js';
+import { countSeverities, scoreFindings } from '../utils/scoring.js';
 import { getFinding, queryFindings, updateFindingStatus } from '../services/scanService.js';
-import { getSystemInfo } from '../services/systemService.js';
+import { getDetailedSystemInfo } from '../services/systemService.js';
 import { buildReport, renderReportHtml, renderReportPdf } from '../services/reportService.js';
 
 function latestCompleted(scans) {
   return scans.listScans(25, 0).find((scan) => scan.status === 'completed') || null;
 }
 
+function phaseFindings(scan, moduleIds) {
+  return (scan?.findings || []).filter((finding) => moduleIds.includes(finding.module));
+}
+
 export function createApiController({ db, scans }) {
   return {
     health(req, res) {
-      res.json({
+      sendSuccess(res, {
         status: 'ok',
         service: 'linux-security-auditor',
         time: new Date().toISOString(),
       });
     },
 
-    system(req, res) {
-      res.json({ system: getSystemInfo() });
+    async system(req, res, next) {
+      try {
+        sendSuccess(res, { system: await getDetailedSystemInfo() });
+      } catch (error) {
+        next(error);
+      }
     },
 
     modules(req, res) {
       const scan = latestCompleted(scans);
-      res.json({
-        modules: MODULES.map((module) => ({
+      sendSuccess(res, {
+        modules: MODULES.filter((module) => scans.moduleIds.includes(module.id)).map((module) => ({
           ...module,
           lastResult: scan?.summary?.modules?.[module.id] || null,
         })),
       });
     },
 
+    async overview(req, res, next) {
+      try {
+        const rows = scans.listScans(10, 0);
+        const recentAudits = rows.map((row) => {
+          const scan = scans.getScan(row.id);
+          const findings = phaseFindings(scan, scans.moduleIds);
+          return {
+            id: row.id,
+            startedAt: row.startedAt,
+            completedAt: row.completedAt,
+            status: row.status,
+            error: row.error,
+            score: row.status === 'completed' ? scoreFindings(findings) : null,
+            findingCount: findings.length,
+          };
+        });
+        const latest = recentAudits.find((audit) => audit.status === 'completed') || null;
+        const latestScan = latest ? scans.getScan(latest.id) : null;
+        const findings = phaseFindings(latestScan, scans.moduleIds);
+        const severity = countSeverities(findings);
+        const summaryModules = latestScan?.summary?.modules || {};
+        const modules = MODULES.filter((module) => scans.moduleIds.includes(module.id)).map((module) => {
+          const result = summaryModules[module.id] || null;
+          return {
+            id: module.id,
+            name: module.name,
+            description: module.description,
+            status: result?.status || 'not-scanned',
+            findingCount: findings.filter((finding) => finding.module === module.id).length,
+            checksObserved: Array.isArray(result?.observations) ? result.observations.length : 0,
+            limitations: result?.limitations || [],
+          };
+        });
+        const system = await getDetailedSystemInfo();
+        sendSuccess(res, {
+          module: 'OVERVIEW',
+          score: latest?.score ?? null,
+          lastAudit: latest,
+          totals: {
+            findings: findings.length,
+            checksObserved: modules.reduce((total, module) => total + module.checksObserved, 0),
+            ...severity,
+          },
+          severity,
+          modules,
+          system,
+          recentAudits,
+          scoring: {
+            base: 100,
+            weights: { CRITICAL: 20, HIGH: 10, MEDIUM: 5, LOW: 2, INFORMATIONAL: 0 },
+            formula:
+              'Start at 100. Deduplicate findings, then subtract 20 per CRITICAL, 10 per HIGH, 5 per MEDIUM, 2 per LOW, and 0 per INFORMATIONAL. Resolved and false-positive findings are not deducted. ERROR and SKIPPED checks are excluded from completed-check scoring.',
+            note: 'Scores are heuristic and based on completed read-only checks. They are not an industry certification.',
+          },
+        });
+      } catch (error) {
+        next(error);
+      }
+    },
+
     async createScan(req, res, next) {
       try {
         const scan = await scans.runScan();
-        res.status(201).json({ scan });
+        sendSuccess(res, { scan }, 201);
       } catch (error) {
         next(error);
       }
@@ -43,7 +113,7 @@ export function createApiController({ db, scans }) {
 
     listScans(req, res) {
       const { limit, offset } = req.valid.query;
-      res.json({
+      sendSuccess(res, {
         scans: scans.listScans(limit, offset),
         total: scans.countScans(),
         limit,
@@ -57,12 +127,16 @@ export function createApiController({ db, scans }) {
         next(new AppError(404, 'Scan not found.', 'NOT_FOUND'));
         return;
       }
-      res.json({ scan });
+      sendSuccess(res, { scan });
     },
 
     listFindings(req, res) {
       const result = queryFindings(db, req.valid.query);
-      res.json({ ...result, limit: req.valid.query.limit, offset: req.valid.query.offset });
+      sendSuccess(res, {
+        ...result,
+        limit: req.valid.query.limit,
+        offset: req.valid.query.offset,
+      });
     },
 
     getOneFinding(req, res, next) {
@@ -71,7 +145,7 @@ export function createApiController({ db, scans }) {
         next(new AppError(404, 'Finding not found.', 'NOT_FOUND'));
         return;
       }
-      res.json({ finding });
+      sendSuccess(res, { finding });
     },
 
     patchStatus(req, res, next) {
@@ -82,7 +156,7 @@ export function createApiController({ db, scans }) {
       }
       scans.rescore(finding.scanId);
       const stored = getFinding(db, finding.id);
-      res.json({ finding: stored, scan: scans.getScan(finding.scanId) });
+      sendSuccess(res, { finding: stored, scan: scans.getScan(finding.scanId) });
     },
 
     report(format) {

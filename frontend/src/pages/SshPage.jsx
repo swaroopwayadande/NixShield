@@ -2,7 +2,7 @@ import { RefreshCw, ShieldCheck } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { SeverityBadge } from '../components/SeverityBadge';
 import { loadSshDashboard, runScan, updateFindingStatus } from '../services/api';
-import type { Finding, FindingStatus, SshDashboard } from '../types/audit';
+import { formatTime } from '../utils/format';
 
 const CONTROLS = [
   ['permitrootlogin', 'PermitRootLogin'],
@@ -13,28 +13,23 @@ const CONTROLS = [
   ['kbdinteractiveauthentication', 'Keyboard-interactive authentication'],
   ['service', 'SSH service status'],
   ['config-permission', 'Configuration file mode'],
-] as const;
+];
 
-const STATUSES: FindingStatus[] = ['open', 'acknowledged', 'accepted', 'resolved', 'false_positive'];
-
-function formatTime(value: string | null | undefined) {
-  if (!value) return 'No scan yet';
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
-  return date.toLocaleString();
-}
+const STATUSES = ['open', 'acknowledged', 'accepted', 'resolved', 'false_positive'];
 
 export function SshPage() {
-  const [data, setData] = useState<SshDashboard | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [data, setData] = useState(null);
+  const [error, setError] = useState(null);
   const [loading, setLoading] = useState(true);
   const [running, setRunning] = useState(false);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState(null);
 
   async function refresh() {
     const next = await loadSshDashboard();
     setData(next);
-    setSelectedId((current) => current && next.findings.some((item) => item.id === current) ? current : next.findings[0]?.id ?? null);
+    setSelectedId((current) =>
+      current && next.findings.some((item) => item.id === current) ? current : next.findings[0]?.id ?? null,
+    );
   }
 
   useEffect(() => {
@@ -45,7 +40,7 @@ export function SshPage() {
         setData(next);
         setSelectedId(next.findings[0]?.id ?? null);
       })
-      .catch((cause: unknown) => {
+      .catch((cause) => {
         if (active) setError(cause instanceof Error ? cause.message : 'The SSH audit could not be loaded.');
       })
       .finally(() => {
@@ -62,35 +57,37 @@ export function SshPage() {
     try {
       await runScan();
       await refresh();
-    } catch (cause: unknown) {
+    } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'The scan did not finish.');
     } finally {
       setRunning(false);
     }
   }
 
-  async function onStatus(finding: Finding, status: FindingStatus) {
+  async function onStatus(finding, status) {
     setError(null);
     try {
       await updateFindingStatus(finding.id, status);
       await refresh();
-    } catch (cause: unknown) {
+    } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'The status was not saved.');
     }
   }
 
   const selected = data?.findings.find((item) => item.id === selectedId) ?? null;
-  const observations = new Map((data?.module.lastResult?.observations || []).map((item) => [item.check, item.result]));
+  const observations = new Map(
+    (data?.module.lastResult?.observations || []).map((item) => [item.check, item.result]),
+  );
 
   return (
     <section className="mx-auto max-w-6xl">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <p className="text-xs uppercase tracking-[0.18em] text-cyan-300">Module 1 of 4</p>
+          <p className="text-xs uppercase tracking-[0.18em] text-cyan-300">Module 1 of 2</p>
           <h1 className="mt-1 text-2xl font-semibold text-white">SSH Security</h1>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-300">
-            Reviews effective OpenSSH settings, service state, and configuration file permissions. Evidence comes from the
-            latest read-only scan on this host.
+            Reviews effective OpenSSH settings, service state, and configuration file permissions.
+            Evidence comes from the latest read-only scan on this host.
           </p>
         </div>
         <button
@@ -99,7 +96,11 @@ export function SshPage() {
           disabled={running || loading}
           className="inline-flex items-center gap-2 rounded-md bg-cyan-700 px-4 py-2 text-sm font-semibold text-white hover:bg-cyan-600 disabled:cursor-wait disabled:bg-slate-700"
         >
-          {running ? <RefreshCw aria-hidden="true" className="animate-spin" size={16} /> : <ShieldCheck aria-hidden="true" size={16} />}
+          {running ? (
+            <RefreshCw aria-hidden="true" className="animate-spin" size={16} />
+          ) : (
+            <ShieldCheck aria-hidden="true" size={16} />
+          )}
           {running ? 'Auditing…' : 'Run read-only audit'}
         </button>
       </header>
@@ -117,8 +118,16 @@ export function SshPage() {
           <div className="mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <Metric label="Host" value={data.system.hostname} detail={data.system.distribution} />
             <Metric label="Kernel" value={data.system.kernel} detail={data.system.architecture} />
-            <Metric label="Module status" value={data.module.lastResult?.status || 'not scanned'} detail={`${data.findings.length} SSH findings`} />
-            <Metric label="Last scan" value={formatTime(data.scan?.completedAt || data.scan?.startedAt)} detail={data.scan ? `Host score ${data.scan.score ?? '—'}` : 'Run an audit to collect evidence'} />
+            <Metric
+              label="Module status"
+              value={data.module.lastResult?.status || 'not scanned'}
+              detail={`${data.findings.length} SSH findings`}
+            />
+            <Metric
+              label="Last scan"
+              value={formatTime(data.scan?.completedAt || data.scan?.startedAt)}
+              detail={data.scan ? `Host score ${data.scan.score ?? '—'}` : 'Run an audit to collect evidence'}
+            />
           </div>
 
           <div className="mt-6 overflow-hidden rounded-lg border border-slate-800">
@@ -165,7 +174,9 @@ export function SshPage() {
                       <button
                         type="button"
                         onClick={() => setSelectedId(finding.id)}
-                        className={`w-full px-4 py-3 text-left hover:bg-slate-900 ${selectedId === finding.id ? 'bg-slate-900' : ''}`}
+                        className={`w-full px-4 py-3 text-left hover:bg-slate-900 ${
+                          selectedId === finding.id ? 'bg-slate-900' : ''
+                        }`}
                       >
                         <SeverityBadge severity={finding.severity} />
                         <span className="mt-2 block text-sm font-medium text-white">{finding.title}</span>
@@ -204,7 +215,12 @@ export function SshPage() {
                     {JSON.stringify(selected.evidence, null, 2)}
                   </pre>
                   {selected.reference ? (
-                    <a className="mt-3 inline-block text-sm text-cyan-300 underline" href={selected.reference} target="_blank" rel="noreferrer">
+                    <a
+                      className="mt-3 inline-block text-sm text-cyan-300 underline"
+                      href={selected.reference}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
                       Reference
                     </a>
                   ) : null}
@@ -215,7 +231,7 @@ export function SshPage() {
                     id="finding-status"
                     className="mt-2 rounded-md border border-slate-700 bg-[#071018] px-3 py-2 text-sm text-white"
                     value={selected.status}
-                    onChange={(event) => void onStatus(selected, event.target.value as FindingStatus)}
+                    onChange={(event) => void onStatus(selected, event.target.value)}
                   >
                     {STATUSES.map((status) => (
                       <option key={status} value={status}>
@@ -223,7 +239,9 @@ export function SshPage() {
                       </option>
                     ))}
                   </select>
-                  <p className="mt-2 text-xs text-slate-400">Saving a status records your review. It does not change the host.</p>
+                  <p className="mt-2 text-xs text-slate-400">
+                    Saving a status records your review. It does not change the host.
+                  </p>
                 </>
               ) : (
                 <p className="text-sm text-slate-300">Select a finding to read its evidence and remediation.</p>
@@ -236,7 +254,7 @@ export function SshPage() {
   );
 }
 
-function Metric({ label, value, detail }: { label: string; value: string; detail: string }) {
+function Metric({ label, value, detail }) {
   return (
     <div className="rounded-lg border border-slate-800 bg-[#0c1722] px-4 py-3">
       <p className="text-xs uppercase tracking-wide text-slate-500">{label}</p>

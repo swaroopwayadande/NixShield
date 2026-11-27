@@ -7,7 +7,12 @@ import { createLogger } from './utils/logger.js';
 const config = loadConfig();
 const logger = createLogger();
 const db = openDatabase(config.dbPath);
-const scans = createScanService({ db, scanners: createScanners(config), logger });
+const scans = createScanService({
+  db,
+  scanners: createScanners(config),
+  logger,
+  moduleIds: config.auditModules,
+});
 
 try {
   const scan = await scans.runScan();

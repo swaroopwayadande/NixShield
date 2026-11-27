@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { DEFAULT_AUDIT_MODULES, MODULE_IDS } from '../constants.js';
 import { assertSafeAbsolutePath, isExcludedPath } from '../utils/paths.js';
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
@@ -51,6 +52,15 @@ function absolutePaths(value, fallback, label) {
   });
 }
 
+function auditModules(value) {
+  const ids = splitPaths(value, DEFAULT_AUDIT_MODULES.join(','));
+  const unknown = ids.filter((id) => !MODULE_IDS.includes(id));
+  if (unknown.length > 0) {
+    throw new Error(`AUDIT_MODULES contains unknown module ids: ${unknown.join(', ')}`);
+  }
+  return [...new Set(ids)];
+}
+
 export function loadConfig(env = process.env) {
   if (env === process.env) loadEnvFile(path.join(projectRoot, '.env'));
 
@@ -69,6 +79,7 @@ export function loadConfig(env = process.env) {
     dbPath: env.DB_PATH || path.join(projectRoot, 'data', 'lsa.sqlite'),
     reportsDir: env.REPORTS_DIR || path.join(projectRoot, 'reports'),
     corsOrigin: env.CORS_ORIGIN || 'http://127.0.0.1:5173',
+    auditModules: auditModules(env.AUDIT_MODULES),
     rateLimitMax: integerEnv(env.RATE_LIMIT_MAX, 180, 1, 10000, 'RATE_LIMIT_MAX'),
     maxScanFiles: integerEnv(env.MAX_SCAN_FILES, 5000, 1, 100000, 'MAX_SCAN_FILES'),
     scanTimeoutMs: integerEnv(env.SCAN_TIMEOUT_MS, 20000, 1000, 120000, 'SCAN_TIMEOUT_MS'),

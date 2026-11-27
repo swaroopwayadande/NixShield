@@ -69,6 +69,7 @@ const app = createApp({
   config: {
     projectRoot: dir,
     rateLimitMax: 500,
+    corsOrigin: 'http://127.0.0.1:5173',
   },
   db,
   scans,
@@ -84,13 +85,22 @@ describe('HTTP API', () => {
   it('exposes health, system, and exactly four modules', async () => {
     const health = await request(app).get('/api/health');
     expect(health.status).toBe(200);
-    expect(health.body.status).toBe('ok');
+    expect(health.body.success).toBe(true);
+    expect(health.body.data.status).toBe('ok');
     const system = await request(app).get('/api/system');
     expect(system.status).toBe(200);
-    expect(system.body.system.architecture).toBeTruthy();
-    expect(system.body.system.hostname).toBeTruthy();
+    expect(system.body.data.system.architecture).toBeTruthy();
+    expect(system.body.data.system.hostname).toBeTruthy();
+    expect(system.body.data.system.privileges.isRoot).toBeTypeOf('boolean');
+    const info = await request(app).get('/api/system/info');
+    expect(info.status).toBe(200);
+    expect(info.body.data.system.user.username).toBeTruthy();
+    expect(info.body.data.system.memory.totalBytes).toBeGreaterThan(0);
     const modules = await request(app).get('/api/modules');
-    expect(modules.body.modules.map((item) => item.id)).toEqual(['ssh', 'firewall', 'users', 'permissions']);
+    expect(modules.body.data.modules.map((item) => item.id)).toEqual(['ssh', 'firewall']);
+    const blocked = await request(app).get('/api/health').set('Origin', 'https://evil.example');
+    expect(blocked.status).toBe(403);
+    expect(blocked.body.error.code).toBe('CORS');
   });
 
   it('validates requests and blocks a second concurrent scan', async () => {
@@ -115,9 +125,9 @@ describe('HTTP API', () => {
     releaseScan();
     const completed = await completedPromise;
     expect(completed.status).toBe(201);
-    expect(completed.body.scan.score).toBe(80);
-    expect(completed.body.scan.findings).toHaveLength(2);
-    expect(completed.body.scan.comparison.newCount).toBe(2);
+    expect(completed.body.data.scan.score).toBe(80);
+    expect(completed.body.data.scan.findings).toHaveLength(2);
+    expect(completed.body.data.scan.comparison.newCount).toBe(2);
   });
 
   it('persists history, updates status, and renders json, html, and pdf reports', async () => {
@@ -128,10 +138,10 @@ describe('HTTP API', () => {
     ]);
     const created = await request(app).post('/api/scans');
     expect(created.status).toBe(201);
-    const scanId = created.body.scan.id;
-    expect(created.body.scan.comparison.persistentCount).toBe(2);
-    expect(created.body.scan.comparison.newCount).toBe(1);
-    expect(created.body.scan.comparison.resolvedCount).toBe(0);
+    const scanId = created.body.data.scan.id;
+    expect(created.body.data.scan.comparison.persistentCount).toBe(2);
+    expect(created.body.data.scan.comparison.newCount).toBe(1);
+    expect(created.body.data.scan.comparison.resolvedCount).toBe(0);
 
     const again = openDatabase(path.join(dir, 'lsa.sqlite'));
     const count = again.prepare('SELECT COUNT(*) AS count FROM findings WHERE scan_id = ?').get(scanId);
@@ -139,16 +149,16 @@ describe('HTTP API', () => {
     again.close();
 
     const listed = await request(app).get('/api/scans?limit=10&offset=0');
-    expect(listed.body.total).toBe(2);
+    expect(listed.body.data.total).toBe(2);
     const filtered = await request(app).get(`/api/findings?scanId=${scanId}&severity=CRITICAL`);
-    expect(filtered.body.total).toBe(1);
-    const findingId = filtered.body.findings[0].id;
+    expect(filtered.body.data.total).toBe(1);
+    const findingId = filtered.body.data.findings[0].id;
     expect(JSON.stringify(filtered.body)).not.toContain('HASHMARKER');
 
     const patched = await request(app).patch(`/api/findings/${findingId}/status`).send({ status: 'false_positive' });
     expect(patched.status).toBe(200);
-    expect(patched.body.finding.status).toBe('false_positive');
-    expect(patched.body.scan.score).toBe(98);
+    expect(patched.body.data.finding.status).toBe('false_positive');
+    expect(patched.body.data.scan.score).toBe(98);
 
     const badStatus = await request(app).patch(`/api/findings/${findingId}/status`).send({ status: 'exploit' });
     expect(badStatus.status).toBe(400);
@@ -171,5 +181,14 @@ describe('HTTP API', () => {
     expect(pdf.status).toBe(200);
     expect(pdf.headers['content-type']).toMatch(/pdf/);
     expect(pdf.body.subarray(0, 4).toString()).toBe('%PDF');
+
+    const overview = await request(app).get('/api/audit/overview');
+    expect(overview.status).toBe(200);
+    expect(overview.body.data.module).toBe('OVERVIEW');
+    expect(overview.body.data.modules.map((item) => item.id)).toEqual(['ssh', 'firewall']);
+    expect(overview.body.data.recentAudits).toHaveLength(2);
+    expect(overview.body.data.score).toBe(98);
+    expect(overview.body.data.totals.findings).toBe(3);
+    expect(overview.body.data.system.privileges.isRoot).toBeTypeOf('boolean');
   });
 });

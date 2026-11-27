@@ -23,4 +23,9 @@ export const MODULES = [
 
 export const MODULE_IDS = MODULES.map((module) => module.id);
 
+// Phase 1 exposes only the two modules defined by the product brief. The user
+// and permission engines remain in the tree but are not scheduled until a
+// later phase explicitly enables them.
+export const DEFAULT_AUDIT_MODULES = ['ssh', 'firewall'];
+
 export const FINDING_STATUSES = ['open', 'acknowledged', 'accepted', 'resolved', 'false_positive'];

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { MODULE_IDS } from '../constants.js';
+import { DEFAULT_AUDIT_MODULES } from '../constants.js';
 import { mapFinding, mapScan } from '../database/db.js';
 import { AppError } from '../utils/errors.js';
 import { finalizeFindings, summarizeFinding } from '../utils/findings.js';
@@ -19,8 +19,9 @@ function carriedStatus(previous) {
   return 'open';
 }
 
-export function createScanService({ db, scanners, logger }) {
+export function createScanService({ db, scanners, logger, moduleIds = DEFAULT_AUDIT_MODULES }) {
   let locked = false;
+  const activeModules = moduleIds.filter((moduleId) => Boolean(scanners[moduleId]));
 
   const insertScan = db.prepare(
     `INSERT INTO scans (id, started_at, completed_at, status, score, summary_json, comparison_json, error, host_json)
@@ -138,7 +139,7 @@ export function createScanService({ db, scanners, logger }) {
       const previous = latestCompleted.get();
       const previousFindings = previous ? listFindings(previous.id) : [];
       const moduleResults = [];
-      for (const moduleId of MODULE_IDS) moduleResults.push(await runModule(moduleId));
+      for (const moduleId of activeModules) moduleResults.push(await runModule(moduleId));
       const detectedAt = new Date().toISOString();
       const normalized = finalizeFindings(
         moduleResults.flatMap((result) => result.findings),
@@ -232,6 +233,7 @@ export function createScanService({ db, scanners, logger }) {
     countScans,
     listFindings,
     rescore,
+    moduleIds: activeModules,
     isLocked: () => locked,
   };
 }

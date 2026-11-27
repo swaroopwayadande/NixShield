@@ -30,6 +30,29 @@ export function createApp({ config, db, scans, logger }) {
     }),
   );
   app.use(express.json({ limit: '32kb' }));
+  app.use((req, res, next) => {
+    const origin = req.headers.origin;
+    if (!origin) {
+      next();
+      return;
+    }
+    if (config.corsOrigin && origin !== config.corsOrigin) {
+      res.status(403).json({
+        success: false,
+        error: { message: 'Origin is not allowed.', code: 'CORS' },
+      });
+      return;
+    }
+    res.setHeader('Access-Control-Allow-Origin', origin);
+    res.setHeader('Vary', 'Origin');
+    res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PATCH,OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+    if (req.method === 'OPTIONS') {
+      res.sendStatus(204);
+      return;
+    }
+    next();
+  });
   app.use(requireLocalhost);
   app.use(requestLog(logger));
   app.use(
@@ -39,7 +62,7 @@ export function createApp({ config, db, scans, logger }) {
       limit: config.rateLimitMax,
       standardHeaders: true,
       legacyHeaders: false,
-      message: { error: { message: 'Too many requests.', code: 'RATE_LIMIT' } },
+      message: { success: false, error: { message: 'Too many requests.', code: 'RATE_LIMIT' } },
     }),
   );
   app.use('/api', createApiRouter({ db, scans }));
