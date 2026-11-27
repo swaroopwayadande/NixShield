@@ -62,8 +62,10 @@ Key decisions:
 - **Loopback only.** Non-loopback bind addresses are rejected at startup.
   CORS is restricted to the configured frontend origin.
 
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and
-[docs/SETUP.md](docs/SETUP.md) for details and exact Parrot OS commands.
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md),
+[docs/SETUP.md](docs/SETUP.md), and
+[docs/VERIFICATION.md](docs/VERIFICATION.md) for details, exact Parrot OS
+commands, and the scenario matrix.
 
 ## Requirements
 
@@ -165,4 +167,6 @@ Automated tests use fixtures. Production audits always inspect the actual host.
 4. **Phase 4:** findings integration, scoring transparency, history compare and
    delete. ✅ Complete.
 5. **Phase 5:** JSON/CSV/PDF exports and report UI. ✅ Complete.
-6. **Phase 6:** scenario testing, documentation, publication.
+6. **Phase 6:** scenario testing, documentation, publication. Implementation
+   and scenario matrix complete; repository publication is intentionally held
+   until you ask for it.
