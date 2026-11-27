@@ -46,14 +46,14 @@ and HTML/PDF return their content types.
 
 ## Phase boundaries
 
-Phase 1 deliberately schedules only `ssh` and `firewall`. `AUDIT_MODULES`
-defaults to `ssh,firewall`; the user and permission engines remain in the tree
-but are not run or exposed. This prevents a Phase 1 dashboard from presenting
-out-of-scope modules as finished product surface.
+All four engines are enabled by default: `AUDIT_MODULES` defaults to
+`ssh,firewall,users,permissions`. The user and permission engines now have their own
+pure check engines, API routes, and dashboard pages, so they are no longer dormant. A
+subset can still be selected through `AUDIT_MODULES`.
 
-All seven dashboard pages (Overview, SSH, Firewall, Findings, History, Reports,
-and Settings) are enabled. The sidebar component still contains a dormant
-`upcoming` branch, but no navigation item currently uses it.
+All nine dashboard pages (Overview, SSH, Firewall, Users & Privilege, File Permissions,
+Findings, History, Reports, and Settings) are enabled. The sidebar component still contains
+a dormant `upcoming` branch, but no navigation item currently uses it.
 
 ## SSH evidence model
 
@@ -99,6 +99,37 @@ default inbound and outbound policy, unrestricted accepts, IPv6 coverage, policy
 readability, and wildcard versus loopback listeners from `ss -tulpen`. The
 dedicated Firewall page reads `GET /api/audit/firewall`. Unreadable policy is
 stored as `ERROR`, never as a pass.
+
+## Users and privilege evidence model
+
+The user scanner reads `/etc/passwd`, `/etc/group`, and, when permitted,
+`/etc/shadow` and bounded sudoers files. It never stores a password hash or raw shadow
+entry. `parseShadowDetails()` keeps only state and aging integers.
+
+Twelve checks (`USR-001`–`USR-012`) record account database readability, UID 0 usage,
+duplicate UIDs, administrative group membership, system accounts in those groups,
+interactive system shells, empty password fields, hashes in passwd, sudoers readability,
+`NOPASSWD` rules, password aging, and unusual account indicators. Missing sudoers or shadow
+information becomes `ERROR` or `SKIPPED`, never `PASS`. The Users page reads
+`GET /api/audit/users`.
+
+## File permission evidence model
+
+The permission scanner uses `lstat` only and never follows symbolic links. It walks only
+bounded roots and excludes `/proc`, `/sys`, `/dev`, and `/run`. It reads no file contents.
+
+Ten checks (`PERM-001`–`PERM-010`) cover sensitive file mode and ownership, shadow and
+sudoers permissions, SSH key permissions, SUID/SGID baseline classification, writable
+privileged binaries, sticky-bit temp directories, unexpected world-writable paths,
+symlinks, and package ownership verification.
+
+False-positive avoidance is central: baseline distribution SUID/SGID utilities are recorded
+as `PASS` evidence, not findings. Unexpected privileged binaries are checked with
+`dpkg-query -S`; a packaged, root-owned, non-writable binary becomes `WARNING`, and unknown
+ownership also becomes `WARNING`. Only writable privileged binaries or unsafe ownership
+become `FAIL`. `/tmp`, `/var/tmp`, and `/dev/shm` are `lstat`-checked directly; the sticky
+bit yields `PASS` and its absence yields `FAIL` without walking `/dev`. The Permissions page
+reads `GET /api/audit/permissions`.
 
 ## Phase 4 review layer
 
@@ -149,7 +180,7 @@ strings matching common hash formats are redacted before persistence.
 ## Frontend
 
 - React 19 with Vite, JavaScript/JSX only.
-- React Router for Overview and SSH routes.
+- React Router for all nine workspace pages.
 - Axios service layer with centralized error extraction.
 - Recharts for the score gauge and severity distribution.
 - Tailwind CSS 4 with a dark charcoal palette and severity colors.
@@ -164,6 +195,8 @@ strings matching common hash formats are redacted before persistence.
 - Rate limiting on all `/api` routes.
 - Strict Zod validation of body, params, and query.
 - `execFile`/`spawn` only, fixed executable paths, argument arrays, timeouts,
-  and output caps.
+  and output caps. The allow-list includes `dpkg-query` only for package-ownership
+  verification of unexpected privileged binaries.
 - Sensitive path validation and excluded pseudo-filesystems.
 - Read-only commands only; no remediation execution path exists.
+- Password hashes, private key material, and raw shadow entries are never collected or stored.

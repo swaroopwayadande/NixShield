@@ -23,7 +23,9 @@ interface. It was verified against `backend/src/utils/command.js`, `backend/src/
 
 For the API itself, see [09 — Backend and API](09_BACKEND_AND_API.md). For host-audit concepts, see
 [04 — Linux Fundamentals](04_LINUX_FUNDAMENTALS.md), [05 — SSH Security Auditor](05_SSH_AUDITOR.md),
-and [06 — Firewall Security Auditor](06_FIREWALL_AUDITOR.md).
+[06 — Firewall Security Auditor](06_FIREWALL_AUDITOR.md),
+[20 — User & Privilege Auditor](20_USER_AUDITOR.md), and
+[21 — File Permissions Auditor](21_FILE_PERMISSIONS_AUDITOR.md).
 
 ---
 
@@ -80,6 +82,7 @@ in order and returns the first that exists; otherwise it returns `null`.
 | `iptables` | `/usr/sbin/iptables`, `/sbin/iptables` |
 | `ip6tables` | `/usr/sbin/ip6tables`, `/sbin/ip6tables` |
 | `ss` | `/usr/bin/ss`, `/bin/ss`, `/usr/sbin/ss`, `/sbin/ss` |
+| `dpkg-query` | `/usr/bin/dpkg-query`, `/bin/dpkg-query` |
 
 Anything else — for example `bash`, `sh`, `curl`, or `rm` — is rejected before a process is started.
 This is an allowlist, not a denylist.
@@ -139,9 +142,12 @@ All invocations in `backend/src/scanners/` are read-only information requests:
 | Firewall | `iptables -S` | Read IPv4 rules |
 | Firewall | `ip6tables -S` | Read IPv6 rules |
 | Firewall | `ss -tulpen` | List listening sockets |
+| Permissions | `dpkg-query -S <path>` | Identify the owning package of an unexpected privileged binary only |
 
-There is no write path: no `ufw enable`, no `systemctl restart`, no config editing, and no command
-built from user input.
+The user scanner runs **no** external command; it reads account databases with `readFile` and
+`lstat`. The permission scanner uses `lstat` and `readdir` for metadata and the single allow-listed
+`dpkg-query` call above. There is no write path: no `ufw enable`, no `systemctl restart`, no config
+editing, no `chmod`/`chown`, and no command built from user input.
 
 ---
 
@@ -202,6 +208,11 @@ followed by non-whitespace characters.
 **Illustrative:** evidence `{ "shadow": "$6$abcXYZ...", "user": "alice" }` becomes
 `{ "shadow": "[redacted]", "user": "alice" }`.
 
+The user module adds a second layer: `parseShadowDetails()` omits hash fields entirely, the user
+check factory redacts crypt-hash and long-token patterns from check evidence, and sudoers parsing
+keeps only normalized `NOPASSWD` rules (comments and hash-like strings are discarded). The
+permission module collects metadata only, so it has no file contents to leak.
+
 Limits to be honest about: this is a **narrow regex**, not a general secret scanner. API tokens,
 plaintext passwords, or hashes with other prefixes are not automatically removed. Reports inherit
 whatever was stored, so review evidence before sharing a report externally.
@@ -258,7 +269,7 @@ the global error handler.
 | --- | --- | --- |
 | Bind address | `loadConfig()` rejects any `HOST` other than `127.0.0.1`, `localhost`, or `::1` | The listening socket itself is loopback-only |
 | Body size | `express.json({ limit: '32kb' })` | Bounds memory used for request bodies |
-| Strict schemas | All 23 routes call `validate()` with strict Zod objects | Unknown body/params/query keys are rejected with `400 VALIDATION` |
+| Strict schemas | All 27 routes call `validate()` with strict Zod objects | Unknown body/params/query keys are rejected with `400 VALIDATION` |
 | Rate limiting | `express-rate-limit` on `/api`, 180 requests/60 s by default, `standardHeaders: true`, `legacyHeaders: false` | Slows accidental or casual abuse; in-memory, per process |
 | Request logging | `requestLog()` emits one JSON line with method, path, status, and duration | Operational visibility on stdout |
 | Error logging | `errorHandler()` logs `500` errors with path and message | Diagnostics without exposing stack traces to clients |
@@ -335,7 +346,10 @@ statuses or delete history through the API — those are application data operat
 | Rate limiting is in-memory | Counter resets on restart and is per process | Not a distributed or durable defense |
 | Preflight before loopback | `OPTIONS` with an allowed `Origin` returns 204 before `requireLocalhost` and rate limiting | Expected for browsers; worth knowing when testing with `curl` |
 | Check severity `INFO` deducts 0 | `scoreChecks()` weights are `CRITICAL:20, HIGH:10, MEDIUM:5, LOW:2, INFO:0`; unknown severities also deduct 0 | Informational check failures do not lower the check score |
-| `users` and `permissions` modules are off by default | `DEFAULT_AUDIT_MODULES = ['ssh', 'firewall']`; engines exist in the tree but are not scheduled | File-permission and account checks are not part of a normal run |
+| Permission scan is bounded | `MAX_SCAN_FILES` (5000) and `SCAN_TIMEOUT_MS` (20 000 ms) stop the walk; `/proc`, `/sys`, `/dev`, and `/run` are excluded | Large trees may be only partially inspected; truncation is a `WARNING`, never a clean pass |
+| Symlink targets are never assessed | Both scanners use `lstat` and skip links; the user module also skips sudoers links | A link itself is recorded; the target's mode or contents are outside the audit |
+| Unknown package ownership stays unknown | `dpkg-query -S` is allow-listed but only used for unexpected privileged binaries; a failed/missing query yields `unknown` | `PERM-010` reports `WARNING` rather than treating unknown as safe |
+| Missing sudoers is never a pass | User checks mark absent sudoers `SKIPPED` and unreadable sudoers `ERROR` | Privileges cannot be silently cleared without readable policy |
 | No scheduled audits | Nothing inserts scans on a timer | Continuous monitoring must be built externally |
 | Regex-only secret scrubbing | Only hash-like strings matching `HASH_RE` are redacted | Other sensitive values can remain in evidence/reports |
 | Path normalization accepts collapsed `..` | `assertSafeAbsolutePath()` normalizes before rejecting `..` segments; `/etc/ssh/../../etc/shadow` becomes `/etc/shadow` | Safe against escape, but the input text is not rejected outright |
@@ -359,6 +373,10 @@ The repository includes a dedicated safety suite, `backend/tests/safety.test.js`
 
 `backend/tests/api.test.js` additionally verifies validation errors, concurrent-scan rejection,
 status rescoring, HTML escaping, CSV/JSON/PDF output, comparison pointers, and cascade deletion.
+`backend/tests/userChecks.test.js` and `permissionChecks.test.js` verify the two newer engines,
+including hash-free evidence, missing sudoers, symlink handling, SUID baselines, and bounded-scan
+completeness. See [15 — Testing and Verification](15_TESTING_AND_VERIFICATION.md) for current
+counts.
 
 For the practical side of these controls, see
 [09 — Backend and API](09_BACKEND_AND_API.md) (middleware order and error bodies),

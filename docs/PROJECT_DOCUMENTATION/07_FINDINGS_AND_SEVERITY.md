@@ -27,8 +27,8 @@ NixShield stores two different kinds of result for the same scan:
 
 | Kind | Produced by | What it answers | Example |
 | --- | --- | --- | --- |
-| **Finding** | Module scanners (`evaluateFirewall()`, `evaluateSsh()`) | "What potentially risky condition did we observe?" | "IPv4 INPUT policy is ACCEPT" |
-| **Check** | Pure check engines (`evaluateFirewallChecks()`, `evaluateSshChecks()`) | "Did this specific control pass, fail, or could it not be assessed?" | `FW-003` → `FAIL` / `HIGH` |
+| **Finding** | Module scanners (`evaluateFirewall()`, `evaluateSsh()`, `evaluateAccounts()` in the users scanner, and the findings built inside `auditPermissions()`) | "What potentially risky condition did we observe?" | "IPv4 INPUT policy is ACCEPT" |
+| **Check** | Pure check engines (`evaluateFirewallChecks()`, `evaluateSshChecks()`, `evaluateUserChecks()`, `evaluatePermissionChecks()`) | "Did this specific control pass, fail, or could it not be assessed?" | `FW-003` → `FAIL` / `HIGH` |
 
 Both are stored in SQLite and shown in the dashboard, but they are scored by separate functions.
 A finding can be acknowledged or resolved by an operator; a check is a fixed result for that scan.
@@ -37,8 +37,11 @@ Do not expect a one-to-one mapping. For example, one unrestricted port rule can 
 finding, while `FW-004` is a single check that summarizes all such rules by taking the worst
 severity. Conversely, a check marked `SKIPPED` may have no corresponding finding at all.
 
-See [06 — Firewall Security Auditor](06_FIREWALL_AUDITOR.md) for the eight firewall checks and
-[05 — SSH Security Auditor](05_SSH_AUDITOR.md) for the fourteen SSH checks.
+See [06 — Firewall Security Auditor](06_FIREWALL_AUDITOR.md) for the eight firewall checks,
+[05 — SSH Security Auditor](05_SSH_AUDITOR.md) for the fourteen SSH checks,
+[20 — User & Privilege Auditor](20_USER_AUDITOR.md) for the twelve account checks, and
+[21 — File Permissions Auditor](21_FILE_PERMISSIONS_AUDITOR.md) for the ten permission checks.
+All 44 stable IDs are produced by these four engines.
 
 ---
 
@@ -288,6 +291,24 @@ Evidence snippets are illustrative.
 - **Evidence (illustrative):** `availability: missing`
 - **Reading:** no IPv6 policy was available. There is no finding and no score deduction. Review IPv6
   separately if it is enabled.
+
+### Example G — Account evidence without a secret
+
+- **Check:** `USR-007` → `FAIL` / `CRITICAL` when an empty password field is found
+- **Finding severity:** `CRITICAL`
+- **Evidence (illustrative):** `alice (passwd); no hash value is included`
+- **Reading:** the check reports the state, not the password data. If shadow is unreadable the
+  check becomes `ERROR` instead of silently passing. See
+  [20 — User & Privilege Auditor](20_USER_AUDITOR.md).
+
+### Example H — Metadata-only permission evidence
+
+- **Check:** `PERM-001` → `FAIL` / `CRITICAL` for a world-writable sensitive file
+- **Finding severity:** `CRITICAL` (from the permission scanner's world-writable sensitive-file finding)
+- **Evidence (illustrative):** `/etc/crontab mode=0666 uid=0 gid=0 world-writable`
+- **Reading:** only mode and ownership are reported; file contents are never collected. A bounded
+  scan that cannot finish becomes a `WARNING`, not a clean pass. See
+  [21 — File Permissions Auditor](21_FILE_PERMISSIONS_AUDITOR.md).
 
 ---
 

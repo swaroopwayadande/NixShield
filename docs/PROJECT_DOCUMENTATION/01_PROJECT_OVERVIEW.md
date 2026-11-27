@@ -39,10 +39,11 @@ honest list of what is missing, see [17 — Limitations and Roadmap](17_LIMITATI
 The application does four things:
 
 1. **Collects evidence** from the real host: the effective OpenSSH daemon configuration, the
-   firewall implementation that is actually enforcing policy, and the network sockets listening
-   for connections.
-2. **Evaluates that evidence** through 22 stable checks — 14 SSH checks and 8 firewall checks —
-   and records a status, severity, explanation, evidence, impact, and remediation for each.
+   firewall implementation that is actually enforcing policy, network sockets listening for
+   connections, account databases and sudoers rules, and file ownership and mode metadata.
+2. **Evaluates that evidence** through 44 stable checks — 14 SSH, 8 firewall, 12 user and
+   privilege, and 10 file-permission checks — and records a status, severity, explanation,
+   evidence, impact, and remediation for each.
 3. **Stores the results** in a local SQLite database so audits can be reviewed and compared over
    time.
 4. **Presents and exports** the results through a browser dashboard and JSON, CSV, HTML, or PDF
@@ -68,7 +69,7 @@ has several weaknesses, all of which NixShield is designed to address.
 | Problem with ad-hoc checks | How NixShield addresses it |
 | --- | --- |
 | Command output is read once and forgotten, so there is no repeatable evidence. | Every audit is stored as a record with findings, checks, host facts, and scores. |
-| The same configuration value can be judged inconsistently, especially when `Match` blocks, included files, and effective `sshd -T` values differ from the file on disk. | Stable check IDs (`SSH-001`–`SSH-014`, `FW-001`–`FW-008`) and one evaluation implementation produce consistent results. |
+| The same configuration value can be judged inconsistently, especially when `Match` blocks, included files, and effective `sshd -T` values differ from the file on disk. | Stable check IDs (`SSH-001`–`SSH-014`, `FW-001`–`FW-008`, `USR-001`–`USR-012`, `PERM-001`–`PERM-010`) and one evaluation implementation per module produce consistent results. |
 | Installed-but-inactive tools create false confidence — for example, treating UFW as the host firewall merely because the `ufw` command exists. | NixShield selects the implementation actually enforcing policy and reports unreadable or missing state honestly. |
 | Hardening scripts can break a production host. | No remediation command exists anywhere in the codebase. The auditor only observes. |
 | A single security score without its calculation cannot be reviewed. | Two scores are shown with their exact weights and deductions. |
@@ -90,6 +91,8 @@ Instead of asking "is everything perfect?", an audit asks specific, repeatable q
 - Does a firewall exist, and is it actually enforcing a default-deny inbound policy?
 - Which services are listening on the network, and on which addresses?
 - Are configuration files readable and owned by the expected account?
+- Are there unexpected UID 0 accounts, empty password fields, or passwordless sudo rules?
+- Are sensitive files, SSH keys, and privileged binaries protected by safe modes?
 
 NixShield answers these questions from observable facts. A check result can be `PASS`, `FAIL`,
 `WARNING`, `ERROR`, `SKIPPED`, or `NOT_APPLICABLE`. An unreadable check is never reported as a
@@ -132,8 +135,8 @@ decides whether and when to make changes, using the documented Linux concepts in
 | Developers extending the project | Documents the layers, file responsibilities, and test suites. | [02](02_SYSTEM_ARCHITECTURE.md), [03](03_PROJECT_STRUCTURE.md), [15](15_TESTING_AND_VERIFICATION.md). |
 
 NixShield is **not** intended as a remote multi-user security service, a compliance certification
-tool, or a replacement for a full vulnerability scanner. It is a focused local auditor for SSH
-and firewall posture.
+tool, or a replacement for a full vulnerability scanner. It is a focused local auditor for SSH,
+firewall, account privilege, and file-permission posture.
 
 ---
 
@@ -148,7 +151,7 @@ uses standard utilities, so these distributions share the same evidence sources.
 | Linux host (Parrot, Kali, or Ubuntu) | The audited commands and paths are Linux-specific. |
 | Node.js 20 or newer, with npm | The backend and frontend are JavaScript applications. |
 | OpenSSH server and firewall utilities installed on the host | Without them, checks report `SKIPPED` or `NOT_APPLICABLE` rather than inventing results. |
-| Read access to `/etc/ssh`, firewall policy, and `ss` output | Complete evidence needs permission to read these sources. |
+| Read access to `/etc/ssh`, firewall policy, `ss` output, account databases, sudoers, and file metadata | Complete evidence needs permission to read these sources; otherwise checks report errors or skips. |
 | Root access — optional | Some checks need elevated read access. Without it, they report an error or limitation instead of a pass. |
 
 The README explicitly advises **not** running the Vite development server as root. If elevated
@@ -195,9 +198,41 @@ UFW, nftables, or iptables — rather than trusting the mere presence of a tool.
 
 The complete check-by-check reference is in [06 — Firewall Security Auditor](06_FIREWALL_AUDITOR.md).
 
+### Users and privileges — 12 checks (`USR-001`–`USR-012`)
+
+This engine reads `/etc/passwd`, `/etc/group`, `/etc/shadow`, and sudoers files to review
+privileged accounts, administrative group membership, shells, empty password fields, password
+aging, and NOPASSWD rules. Password hashes are never printed or stored.
+
+| Area | Examples of what is inspected |
+| --- | --- |
+| Account databases | Are passwd and group readable? Is there exactly one UID 0 account named `root`? Are UIDs unique? |
+| Privilege | Who belongs to `sudo`, `wheel`, or `admin`, and are any of them system accounts? |
+| Shells and passwords | Do system accounts have interactive shells? Are password fields empty or stored in passwd? |
+| Sudoers | Are the files present/readable, and do they contain NOPASSWD rules? Missing sudoers is never a pass. |
+| Aging and anomalies | Do interactive accounts have a bounded maximum password age? Are there unknown admin members or odd home paths? |
+
+The complete check-by-check reference is in [20 — User & Privilege Auditor](20_USER_AUDITOR.md).
+
+### File permissions — 10 checks (`PERM-001`–`PERM-010`)
+
+This engine reads **metadata only** — path, mode, owner, group, and flags — using `lstat`. It never
+follows links, never opens key material, and never changes a mode.
+
+| Area | Examples of what is inspected |
+| --- | --- |
+| Sensitive files | Ownership and modes of passwd, group, shadow, gshadow, sudoers, crontab, and `sshd_config` |
+| SSH key material | Host keys, user private keys, and `authorized_keys` permissions |
+| Privileged binaries | SUID/SGID baseline, unexpected binaries, and writable privileged programs |
+| Shared directories | Sticky bit on `/tmp`, `/var/tmp`, and `/dev/shm`; unexpected world-writable paths |
+| Completeness | Symlinks, package ownership of unexpected binaries, and bounded-scan truncation |
+
+The complete check-by-check reference is in
+[21 — File Permissions Auditor](21_FILE_PERMISSIONS_AUDITOR.md).
+
 ### Supporting capabilities
 
-In addition to the 22 checks, NixShield provides system information collection, a findings
+In addition to the 44 checks, NixShield provides system information collection, a findings
 workspace, two transparent scores, audit history with comparison and deletion, a read-only
 settings page, and four report formats. These are described in
 [07](07_FINDINGS_AND_SEVERITY.md)–[12](12_REPORT_GENERATION.md).
@@ -210,7 +245,7 @@ Being clear about scope is as important as listing features.
 
 | Not included | What the code actually does |
 | --- | --- |
-| Active user/privilege auditing and file-permission auditing | The `users` and `permissions` engines still exist in the tree, but `DEFAULT_AUDIT_MODULES` is `['ssh', 'firewall']`, they are not scheduled by default, and there are no dedicated HTTP audit routes for them. |
+| Automatic hardening of accounts or file modes | The user and permission engines produce advice only; no mode, owner, password, or account is changed by the auditor. |
 | Automatic hardening or remediation | No code edits configuration, service state, firewall rules, or permissions. Remediation text is advice only. |
 | Remote host scanning | The API binds to loopback and rejects non-loopback client addresses. All evidence comes from the local host. |
 | Industry certification or compliance scoring | Both scores are explicitly described in the source as heuristic and "not an industry-certified rating". |
@@ -226,15 +261,15 @@ Further details are in [17 — Limitations and Roadmap](17_LIMITATIONS_AND_ROADM
 | Feature | What it means for the user |
 | --- | --- |
 | Read-only by construction | A fixed command allow-list, argument validation, no shell interpolation, and no remediation path. |
-| 22 stable checks | Consistent IDs make results comparable across audits. |
+| 44 stable checks across four modules | Consistent IDs make results comparable across audits. |
 | Honest evidence states | Missing tools, permission failures, timeouts, and unreadable files become `ERROR`, `SKIPPED`, or `NOT_APPLICABLE`, never a fabricated pass. |
 | Findings workspace | Filter by severity, status, module, and text; inspect evidence; record a review status. |
 | Audit history | Compare two audits by finding fingerprint and delete local audit records. |
 | Two scores | A finding score and a separate check score, each with published weights. |
 | Reports | JSON, CSV, HTML, and PDF exports built from a selected completed audit. |
-| Local dashboard | Seven enabled pages: Overview, SSH, Firewall, Findings, History, Reports, and Settings. |
+| Local dashboard | Nine enabled pages: Overview, SSH, Firewall, Users & Privilege, File Permissions, Findings, History, Reports, and Settings. |
 | Safety controls | Helmet CSP, CORS allow-list, loopback guard, 32 KiB body limit, rate limiting, strict Zod validation, timeouts, and output caps. |
-| Verified test suite | 44 backend tests across 9 files and 7 frontend tests across 7 files pass; the production build succeeds. |
+| Verified test suite | 72 backend tests across 11 files and 9 frontend tests across 9 files pass; the production build succeeds. |
 
 ---
 
@@ -300,7 +335,8 @@ command-line audit is also available with `npm run scan`. See
 | [02 — System Architecture](02_SYSTEM_ARCHITECTURE.md) | Understand how the browser, API, engines, database, and reports fit together. |
 | [03 — Project Structure](03_PROJECT_STRUCTURE.md) | Find which file is responsible for what. |
 | [04 — Linux Fundamentals](04_LINUX_FUNDAMENTALS.md) | Learn the Linux terms used by NixShield. |
-| [05 — SSH Auditor](05_SSH_AUDITOR.md) / [06 — Firewall Auditor](06_FIREWALL_AUDITOR.md) | Read every check and its exact failure condition. |
+| [05 — SSH Auditor](05_SSH_AUDITOR.md) / [06 — Firewall Auditor](06_FIREWALL_AUDITOR.md) | Read every SSH and firewall check and its exact failure condition. |
+| [20 — User Auditor](20_USER_AUDITOR.md) / [21 — Permissions Auditor](21_FILE_PERMISSIONS_AUDITOR.md) | Read the account and file-mode checks, privacy guarantees, and false-positive rules. |
 | [07 — Findings](07_FINDINGS_AND_SEVERITY.md) / [08 — Scoring](08_SECURITY_SCORING.md) | Interpret results and scores. |
 | [09 — Backend and API](09_BACKEND_AND_API.md) / [10 — Database](10_DATABASE_AND_HISTORY.md) | Work with endpoints and stored data. |
 | [11 — Frontend](11_FRONTEND_AND_UI.md) / [12 — Reports](12_REPORT_GENERATION.md) | Understand the UI and exports. |

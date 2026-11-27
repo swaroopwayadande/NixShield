@@ -74,8 +74,8 @@ const scanners = {
     ],
     'FW-001',
   ),
-  users: moduleResult([]),
-  permissions: moduleResult([]),
+  users: moduleResult([], 'USR-001'),
+  permissions: moduleResult([], 'PERM-001'),
 };
 
 releaseScan = null;
@@ -113,7 +113,7 @@ describe('HTTP API', () => {
     expect(info.body.data.system.user.username).toBeTruthy();
     expect(info.body.data.system.memory.totalBytes).toBeGreaterThan(0);
     const modules = await request(app).get('/api/modules');
-    expect(modules.body.data.modules.map((item) => item.id)).toEqual(['ssh', 'firewall']);
+    expect(modules.body.data.modules.map((item) => item.id)).toEqual(['ssh', 'firewall', 'users', 'permissions']);
     const blocked = await request(app).get('/api/health').set('Origin', 'https://evil.example');
     expect(blocked.status).toBe(403);
     expect(blocked.body.error.code).toBe('CORS');
@@ -210,7 +210,7 @@ describe('HTTP API', () => {
     const overview = await request(app).get('/api/audit/overview');
     expect(overview.status).toBe(200);
     expect(overview.body.data.module).toBe('OVERVIEW');
-    expect(overview.body.data.modules.map((item) => item.id)).toEqual(['ssh', 'firewall']);
+    expect(overview.body.data.modules.map((item) => item.id)).toEqual(['ssh', 'firewall', 'users', 'permissions']);
     expect(overview.body.data.recentAudits).toHaveLength(2);
     expect(overview.body.data.score).toBe(98);
     expect(overview.body.data.totals.findings).toBe(3);
@@ -226,13 +226,34 @@ describe('HTTP API', () => {
     expect(sshAudit.body.data.system.hostname).toBeTruthy();
 
     const checkRow = db.prepare('SELECT COUNT(*) AS count FROM checks WHERE scan_id = ?').get(scanId);
-    expect(checkRow.count).toBe(2);
+    expect(checkRow.count).toBe(4);
 
     const rerun = await request(app).post('/api/audit/run/ssh');
     expect(rerun.status).toBe(201);
     expect(rerun.body.data.checks).toHaveLength(1);
     expect(rerun.body.data.scan.id).not.toBe(scanId);
     expect(rerun.body.data.scan.summary.checkScore).toBeGreaterThanOrEqual(0);
+  });
+
+  it('exposes users and permissions audit endpoints', async () => {
+    const users = await request(app).get('/api/audit/users');
+    expect(users.status).toBe(200);
+    expect(users.body.data.module.id).toBe('users');
+    expect(users.body.data.checks[0].checkId).toBe('USR-001');
+    expect(users.body.data.system.hostname).toBeTruthy();
+
+    const runUsers = await request(app).post('/api/audit/run/users');
+    expect(runUsers.status).toBe(201);
+    expect(runUsers.body.data.checks[0].checkId).toBe('USR-001');
+
+    const permissions = await request(app).get('/api/audit/permissions');
+    expect(permissions.status).toBe(200);
+    expect(permissions.body.data.module.id).toBe('permissions');
+    expect(permissions.body.data.checks[0].checkId).toBe('PERM-001');
+
+    const runPermissions = await request(app).post('/api/audit/run/permissions');
+    expect(runPermissions.status).toBe(201);
+    expect(runPermissions.body.data.checks[0].checkId).toBe('PERM-001');
   });
 
   it('exposes history comparison, settings, and safe audit deletion', async () => {
@@ -242,7 +263,7 @@ describe('HTTP API', () => {
 
     const settings = await request(app).get('/api/settings');
     expect(settings.status).toBe(200);
-    expect(settings.body.data.settings.auditModules).toEqual(['ssh', 'firewall']);
+    expect(settings.body.data.settings.auditModules).toEqual(['ssh', 'firewall', 'users', 'permissions']);
     expect(settings.body.data.settings.readOnly).toBe(true);
 
     const ids = db.prepare('SELECT id FROM scans ORDER BY started_at DESC LIMIT 2').all().map((row) => row.id);

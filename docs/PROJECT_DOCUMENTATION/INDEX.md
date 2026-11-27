@@ -5,9 +5,10 @@ security auditing application. This index is the recommended starting point for 
 whether you are a complete beginner, a system administrator, or a developer extending the
 project.
 
-NixShield audits SSH and firewall configuration on a Linux host using real read-only commands,
-stores the evidence in SQLite, displays it in a React dashboard, and exports reports. It never
-changes the host it inspects.
+NixShield audits four modules on a Linux host — SSH, firewall, users and privileges, and file
+permissions — using real read-only commands and metadata inspection. It stores the evidence in
+SQLite, displays it in a React dashboard, and exports reports. It never changes the host it
+inspects.
 
 ---
 
@@ -19,11 +20,13 @@ Read these documents in order:
 2. [04 — Linux Fundamentals](04_LINUX_FUNDAMENTALS.md) — the Linux ideas used by the project.
 3. [14 — Installation and Setup](14_INSTALLATION_AND_SETUP.md) — install and start the app.
 4. [18 — Complete Beginner Walkthrough](18_BEGINNER_GUIDE.md) — use the dashboard step by step.
-5. [05 — SSH Security Auditor](05_SSH_AUDITOR.md) — understand the SSH checks.
-6. [06 — Firewall Security Auditor](06_FIREWALL_AUDITOR.md) — understand the firewall checks.
-7. [07 — Findings and Severity](07_FINDINGS_AND_SEVERITY.md) — read audit results.
-8. [08 — Security Scoring](08_SECURITY_SCORING.md) — understand the scores.
-9. [15 — Testing and Verification](15_TESTING_AND_VERIFICATION.md) — verify the project works.
+5. [05 — SSH Security Auditor](05_SSH_AUDITOR.md) — understand the 14 SSH checks.
+6. [06 — Firewall Security Auditor](06_FIREWALL_AUDITOR.md) — understand the 8 firewall checks.
+7. [20 — User & Privilege Auditor](20_USER_AUDITOR.md) — understand the 12 account checks.
+8. [21 — File Permissions Auditor](21_FILE_PERMISSIONS_AUDITOR.md) — understand the 10 permission checks.
+9. [07 — Findings and Severity](07_FINDINGS_AND_SEVERITY.md) — read audit results.
+10. [08 — Security Scoring](08_SECURITY_SCORING.md) — understand the scores.
+11. [15 — Testing and Verification](15_TESTING_AND_VERIFICATION.md) — verify the project works.
 
 ---
 
@@ -43,6 +46,8 @@ Read these documents in order:
 | --- | --- |
 | [05 — SSH Security Auditor](05_SSH_AUDITOR.md) | SSH fundamentals and all 14 SSH checks |
 | [06 — Firewall Security Auditor](06_FIREWALL_AUDITOR.md) | Firewall fundamentals and all 8 firewall checks |
+| [20 — User & Privilege Auditor](20_USER_AUDITOR.md) | Account fundamentals, privacy guarantees, and all 12 user checks |
+| [21 — File Permissions Auditor](21_FILE_PERMISSIONS_AUDITOR.md) | Permission fundamentals, false-positive handling, and all 10 permission checks |
 | [07 — Findings and Severity](07_FINDINGS_AND_SEVERITY.md) | Finding fields, severity levels, and result statuses |
 | [08 — Security Scoring](08_SECURITY_SCORING.md) | Exact scoring formulas and worked examples |
 | [19 — End-to-End Execution](19_END_TO_END_EXECUTION.md) | What happens internally when you click Run Audit |
@@ -90,6 +95,9 @@ Read these documents in order:
 
 ## Documentation status
 
-All 19 numbered documents and the four additional reference documents are listed above. Each
-document is written against the actual source code in this repository; implementation details,
-endpoints, check IDs, and formulas are verified rather than assumed.
+All 21 numbered documents and the four additional reference documents are listed above (26 files
+including this index). Each document is written against the actual source code in this repository;
+implementation details, endpoints, check IDs, and formulas are verified rather than assumed.
+
+The four active modules contribute 44 stable checks in total: SSH-001–SSH-014 (14),
+FW-001–FW-008 (8), USR-001–USR-012 (12), and PERM-001–PERM-010 (10).

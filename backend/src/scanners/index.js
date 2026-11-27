@@ -12,6 +12,7 @@ export function createScanners(config) {
     users: () => auditUsers(),
     permissions: () =>
       auditPermissions({
+        run,
         sensitivePaths: config.sensitivePaths,
         suidPaths: config.suidPaths,
         sshHomes: config.sshHomes,

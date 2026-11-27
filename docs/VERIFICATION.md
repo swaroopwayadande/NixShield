@@ -21,12 +21,29 @@ host. After each change, run `npm run scan` or use the dashboard's
 | IPv6 gap | `ip6tables -P INPUT ACCEPT` while IPv4 is DROP | `FW-005` FAIL/HIGH |
 | Wildcard listener | start a service bound to `0.0.0.0:3306` | `FW-008` FAIL/HIGH from `ss -tulpen` |
 | Loopback only | bind the same service to `127.0.0.1` | `FW-008` PASS |
+| Duplicate UID 0 | add a second UID 0 account on a test host | `USR-002` FAIL/HIGH; legacy finding lists both names |
+| Interactive system shell | give a system account `/bin/bash` | `USR-006` WARNING/MEDIUM |
+| Sudo NOPASSWD | add `admin ALL=(ALL) NOPASSWD:ALL` in test sudoers | `USR-010` WARNING/HIGH; no raw sudoers file is exposed |
+| Unreadable sudoers | remove read permission for the auditor user | `USR-009`/`USR-010` ERROR, never PASS |
+| Empty shadow password | set an empty shadow field on a disposable account | `USR-007` FAIL/CRITICAL; the hash or field is never printed |
+| Legitimate SUID | use packaged `/usr/bin/passwd` | `PERM-005` PASS; not reported as a vulnerability |
+| Unexpected packaged SUID | install a packaged privileged helper | `PERM-005` WARNING with package evidence, not FAIL |
+| Unexpected unowned SUID | create a root-owned SUID file outside packages in a test path | `PERM-005` WARNING; `PERM-010` WARNING when ownership is unknown |
+| Writable SUID | set a SUID test file world-writable | `PERM-006` FAIL/CRITICAL |
+| `/tmp` sticky bit | keep default `1777` mode on `/tmp` | `PERM-007` PASS |
+| `/tmp` missing sticky bit | `sudo chmod 0777 /tmp` on a test host | `PERM-007` FAIL/HIGH; restore `1777` afterwards |
+| World-writable sensitive file | `sudo chmod 0666 /etc/passwd` on a test host | `PERM-001` FAIL/CRITICAL; restore mode afterwards |
+| Symlink on sensitive path | replace a test config file with a symlink | `PERM-009` WARNING/INFO; link is not followed |
 
 ## Assertions that always hold
 
-- Every check has a stable ID (`SSH-001`–`SSH-014`, `FW-001`–`FW-008`).
+- Every check has a stable ID (`SSH-001`–`SSH-014`, `FW-001`–`FW-008`,
+  `USR-001`–`USR-012`, `PERM-001`–`PERM-010`).
 - `ERROR`, `SKIPPED`, and `NOT_APPLICABLE` are never converted to PASS.
-- No check result is fabricated when a command is missing or unreadable.
+- No check result is fabricated when a command or file is missing or unreadable.
+- Password hashes, raw shadow entries, private keys, and file contents are never exposed.
+- Baseline distribution SUID/SGID binaries and `/tmp` with a sticky bit are not
+  reported as vulnerabilities.
 - Commands are `execFile` with fixed executable paths and argument arrays.
 - The API refuses non-loopback bind addresses at startup.
 - All JSON API responses use `{ success: true, data }` or
@@ -36,7 +53,7 @@ host. After each change, run `npm run scan` or use the dashboard's
 
 ```bash
 cd ~/NixShield
-npm test        # 44 backend + 7 frontend checks
+npm test        # 72 backend + 9 frontend checks
 npm run build   # production bundle
 ```
 

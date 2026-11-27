@@ -96,3 +96,42 @@ export function isInteractiveShell(shell) {
   if (!shell) return true;
   return !NON_INTERACTIVE.has(path.basename(shell));
 }
+
+function numericField(value) {
+  if (value === undefined || value === null || value === '') return null;
+  const number = Number(value);
+  return Number.isFinite(number) ? number : null;
+}
+
+/**
+ * Read the aging fields of a shadow file without retaining the password hash.
+ * The returned array can also be reached through `.entries`; `.invalid` records
+ * the line numbers that were ignored. Both extra properties are non-enumerable
+ * so serialization only ever contains the public per-account details.
+ */
+export function parseShadowDetails(text) {
+  const entries = [];
+  const invalid = [];
+  parseColonFile(text).forEach((fields, index) => {
+    const [name, passwordField, lastChange, minDays, maxDays, warnDays, inactiveDays, expireDays] = fields;
+    if (fields.length < 2 || !name) {
+      invalid.push(index + 1);
+      return;
+    }
+    entries.push({
+      name,
+      passwordState: classifyShadowField(passwordField),
+      lastChange: numericField(lastChange),
+      minDays: numericField(minDays),
+      maxDays: numericField(maxDays),
+      warnDays: numericField(warnDays),
+      inactiveDays: numericField(inactiveDays),
+      expireDays: numericField(expireDays),
+    });
+  });
+  Object.defineProperties(entries, {
+    invalid: { value: invalid, enumerable: false },
+    entries: { get() { return entries; }, enumerable: false },
+  });
+  return entries;
+}

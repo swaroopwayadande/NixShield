@@ -1,8 +1,19 @@
 import fs from 'node:fs';
-import { isInteractiveShell, parseGroup, parsePasswd, parseShadowStates } from '../utils/accounts.js';
+import path from 'node:path';
+import {
+  isInteractiveShell,
+  parseGroup,
+  parsePasswd,
+  parseShadowDetails,
+  parseShadowStates,
+} from '../utils/accounts.js';
+import { evaluateUserChecks } from '../modules/users/userChecks.js';
 
 const REFERENCE = 'https://man7.org/linux/man-pages/man5/passwd.5.html';
 const ADMIN_GROUPS = ['sudo', 'wheel', 'admin'];
+const MAX_SUDOERS_FILES = 50;
+const MAX_NOPASSWD_EVIDENCE = 20;
+const MAX_RULE_LENGTH = 180;
 
 function finding(partial) {
   return { module: 'users', reference: REFERENCE, ...partial };
@@ -251,6 +262,111 @@ function publicAccount(account) {
   };
 }
 
+function normalizeSudoersRule(text) {
+  return String(text ?? '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, MAX_RULE_LENGTH);
+}
+
+function isBroadRule(rule) {
+  const commandPart = String(rule).replace(/nopasswd\s*:/gi, ' ');
+  return /(^|[^A-Za-z])ALL([^A-Za-z]|$)|[*]/.test(commandPart);
+}
+
+/**
+ * Extract only normalized NOPASSWD rule evidence from sudoers text. File
+ * contents, comments, and hash-like strings are never retained.
+ */
+export function parseSudoersText(text, source = '/etc/sudoers') {
+  const nopasswd = [];
+  const lines = String(text || '').split('\n');
+  let buffered = '';
+  let startLine = 1;
+
+  const consume = () => {
+    if (!buffered.trim()) return;
+    const commentAt = buffered.indexOf('#');
+    const rule = normalizeSudoersRule(commentAt >= 0 ? buffered.slice(0, commentAt) : buffered);
+    if (rule && /nopasswd/i.test(rule)) {
+      nopasswd.push({ source, line: startLine, rule, kind: isBroadRule(rule) ? 'broad' : 'specific' });
+    }
+  };
+
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index].replace(/\r$/, '');
+    if (!buffered) startLine = index + 1;
+    const continued = /\\\s*$/.test(line);
+    buffered += `${continued ? line.replace(/\\\s*$/, '') : line} `;
+    if (continued) continue;
+    consume();
+    buffered = '';
+  }
+  consume();
+  return nopasswd.slice(0, MAX_NOPASSWD_EVIDENCE);
+}
+
+async function readSudoersFiles({ sudoersPath, sudoersDir, readFile, lstat, readdir }) {
+  const files = [];
+  const limitations = [];
+  let permissionDenied = false;
+
+  const readCandidate = async (candidate) => {
+    try {
+      const stat = await lstat(candidate);
+      if (stat.isSymbolicLink()) {
+        limitations.push(`Skipped symbolic link ${candidate}; links are not followed.`);
+        return false;
+      }
+      if (typeof stat.isFile === 'function' && !stat.isFile()) return false;
+    } catch (error) {
+      if (error.code !== 'ENOENT') {
+        permissionDenied = true;
+        limitations.push(`Could not stat ${candidate}: ${error.code || 'unreadable'}`);
+        return false;
+      }
+    }
+    try {
+      const text = await readFile(candidate, 'utf8');
+      files.push({ path: candidate, nopasswd: parseSudoersText(text, candidate) });
+      return true;
+    } catch (error) {
+      if (error.code !== 'ENOENT') {
+        permissionDenied = true;
+        limitations.push(`Could not read ${candidate}: ${error.code || 'unreadable'}`);
+      }
+      return false;
+    }
+  };
+
+  await readCandidate(sudoersPath);
+
+  let names = [];
+  try {
+    names = await readdir(sudoersDir);
+  } catch (error) {
+    if (error.code !== 'ENOENT') {
+      permissionDenied = true;
+      limitations.push(`Could not list ${sudoersDir}: ${error.code || 'unreadable'}`);
+    }
+  }
+  const candidates = names
+    .filter((name) => typeof name === 'string' && name && !name.startsWith('.') && !/[\\/\0]/.test(name))
+    .sort((left, right) => left.localeCompare(right))
+    .slice(0, MAX_SUDOERS_FILES);
+  if (names.length > MAX_SUDOERS_FILES) {
+    limitations.push(`Sudoers drop-in processing stopped at ${MAX_SUDOERS_FILES} files.`);
+  }
+  for (const name of candidates) await readCandidate(path.join(sudoersDir, name));
+
+  return {
+    availability: files.length > 0 ? (permissionDenied ? 'partial' : 'ok') : permissionDenied ? 'unreadable' : 'missing',
+    files: files.map((file) => file.path),
+    nopasswd: files.flatMap((file) => file.nopasswd).slice(0, MAX_NOPASSWD_EVIDENCE),
+    limitations,
+  };
+}
+
 async function readOptional(file, readFile) {
   try {
     return { access: 'ok', text: await readFile(file, 'utf8') };
@@ -265,11 +381,25 @@ export async function auditUsers({
   passwdPath = '/etc/passwd',
   groupPath = '/etc/group',
   shadowPath = '/etc/shadow',
+  sudoersPath = '/etc/sudoers',
+  sudoersDir = '/etc/sudoers.d',
   readFile = fs.promises.readFile,
+  lstat = fs.promises.lstat,
+  readdir = fs.promises.readdir,
 } = {}) {
   const passwdFile = await readOptional(passwdPath, readFile);
   const groupFile = await readOptional(groupPath, readFile);
   if (passwdFile.access !== 'ok' || groupFile.access !== 'ok') {
+    const checks = evaluateUserChecks({
+      passwdAccess: passwdFile.access,
+      groupAccess: groupFile.access,
+      shadowAccess: 'not-assessed',
+      sudoers: { availability: 'not-assessed', files: [], nopasswd: [], limitations: [] },
+      passwdPath,
+      groupPath,
+      shadowPath,
+      sudoersPath,
+    });
     return {
       moduleId: 'users',
       status: 'partial',
@@ -286,13 +416,72 @@ export async function auditUsers({
           evidence: { passwd: passwdFile.access, group: groupFile.access },
         }),
       ],
+      checks,
+      meta: {
+        passwdPath,
+        groupPath,
+        shadowPath,
+        passwdAccess: passwdFile.access,
+        groupAccess: groupFile.access,
+        shadowAccess: 'not-assessed',
+        sudoersPath,
+        sudoersDir,
+        sudoers: { availability: 'not-assessed', files: [], nopasswdCount: 0, limitations: [] },
+      },
     };
   }
+
   const shadowFile = await readOptional(shadowPath, readFile);
-  return evaluateAccounts({
-    passwd: parsePasswd(passwdFile.text),
-    groups: parseGroup(groupFile.text),
-    shadow: shadowFile.access === 'ok' ? parseShadowStates(shadowFile.text) : null,
+  const shadow = shadowFile.access === 'ok' ? parseShadowStates(shadowFile.text) : null;
+  const shadowDetails = shadowFile.access === 'ok' ? parseShadowDetails(shadowFile.text) : null;
+  const passwd = parsePasswd(passwdFile.text);
+  const groups = parseGroup(groupFile.text);
+  const sudoers = await readSudoersFiles({ sudoersPath, sudoersDir, readFile, lstat, readdir });
+
+  const evaluated = evaluateAccounts({
+    passwd,
+    groups,
+    shadow,
     shadowAccess: shadowFile.access,
   });
+
+  const sudoersLimitations = sudoers.limitations.map((entry) => `Sudoers: ${entry}`);
+  const limitations = [...evaluated.limitations, ...sudoersLimitations];
+  const checks = evaluateUserChecks({
+    passwd,
+    groups,
+    shadow,
+    shadowDetails,
+    shadowAccess: shadowFile.access,
+    passwdAccess: 'ok',
+    groupAccess: 'ok',
+    sudoers,
+    passwdPath,
+    groupPath,
+    shadowPath,
+    sudoersPath,
+  });
+
+  return {
+    moduleId: 'users',
+    status: evaluated.status === 'partial' || limitations.length > 0 ? 'partial' : 'completed',
+    observations: evaluated.observations,
+    findings: evaluated.findings,
+    checks,
+    limitations,
+    meta: {
+      passwdPath,
+      groupPath,
+      shadowPath,
+      shadowAccess: shadowFile.access,
+      sudoersPath,
+      sudoersDir,
+      sudoers: {
+        availability: sudoers.availability,
+        files: sudoers.files,
+        nopasswdCount: sudoers.nopasswd.length,
+        limitations: sudoers.limitations,
+      },
+    },
+  };
 }

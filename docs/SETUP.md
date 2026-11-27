@@ -20,7 +20,7 @@ so the required version is explicit. The application itself is JavaScript only.
 ## 2. Install the audit utilities
 
 ```bash
-sudo apt install -y openssh-server ufw iptables nftables iproute2
+sudo apt install -y openssh-server ufw iptables nftables iproute2 dpkg
 ```
 
 Verify what is present on this host:

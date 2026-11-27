@@ -83,6 +83,24 @@ export async function runFirewallAudit() {
   return response.data.data;
 }
 
+export async function getUsersAudit() {
+  return getData('/audit/users');
+}
+
+export async function runUsersAudit() {
+  const response = await client.post('/audit/run/users', {});
+  return response.data.data;
+}
+
+export async function getPermissionsAudit() {
+  return getData('/audit/permissions');
+}
+
+export async function runPermissionsAudit() {
+  const response = await client.post('/audit/run/permissions', {});
+  return response.data.data;
+}
+
 export async function updateFindingStatus(id, status) {
   const response = await client.patch(`/findings/${id}/status`, { status });
   return response.data.data;

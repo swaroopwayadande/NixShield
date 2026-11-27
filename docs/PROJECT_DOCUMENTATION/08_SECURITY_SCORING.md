@@ -208,7 +208,14 @@ Excluded statuses:
 The check factories default `severity` to `INFO`:
 
 - `check()` in `modules/firewall/firewallChecks.js`;
-- `result()` in `modules/ssh/sshChecks.js`.
+- `result()` in `modules/ssh/sshChecks.js`;
+- `check()` in `modules/users/userChecks.js`;
+- `check()` in `modules/permissions/permissionChecks.js`.
+
+All four engines use the same weights below; adding the user and permission modules did not change
+either scoring formula. For example, `USR-011` reports weak password aging as `WARNING` with
+`INFO` severity, so it deducts zero, while `PERM-006` reports a writable setuid binary as `FAIL`
+with `CRITICAL` severity and deducts 20.
 
 A check that reports `FAIL` or `WARNING` while keeping that default subtracts **0**, because the
 `INFO` weight is 0. The same happens if a severity string is not in the weight table. In the
@@ -280,4 +287,6 @@ small issues. The dashboard and scan summary expose those counts for exactly thi
 - Findings, severities, and statuses: [07 — Findings and Severity](07_FINDINGS_AND_SEVERITY.md)
 - Firewall checks and the port risk table: [06 — Firewall Security Auditor](06_FIREWALL_AUDITOR.md)
 - SSH checks that feed the same scoring functions: [05 — SSH Security Auditor](05_SSH_AUDITOR.md)
+- User checks (12) and their severities: [20 — User & Privilege Auditor](20_USER_AUDITOR.md)
+- Permission checks (10) and their severities: [21 — File Permissions Auditor](21_FILE_PERMISSIONS_AUDITOR.md)
 - Documentation index: [INDEX](INDEX.md)

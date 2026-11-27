@@ -1,6 +1,7 @@
 import {
   FileText,
   Flame,
+  FolderLock,
   History,
   LayoutDashboard,
   ListChecks,
@@ -8,6 +9,7 @@ import {
   Settings,
   ShieldCheck,
   TerminalSquare,
+  Users,
 } from 'lucide-react';
 import { NavLink, Outlet } from 'react-router-dom';
 
@@ -15,6 +17,8 @@ const NAV = [
   { to: '/', label: 'Overview', icon: LayoutDashboard, end: true },
   { to: '/ssh', label: 'SSH Security', icon: TerminalSquare },
   { to: '/firewall', label: 'Firewall Security', icon: Flame },
+  { to: '/users', label: 'Users & Privilege', icon: Users },
+  { to: '/permissions', label: 'File Permissions', icon: FolderLock },
   { to: '/findings', label: 'Findings', icon: ListChecks },
   { to: '/history', label: 'Audit History', icon: History },
   { to: '/reports', label: 'Reports', icon: FileText },

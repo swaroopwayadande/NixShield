@@ -18,7 +18,10 @@ All schema details were verified against `backend/src/database/db.js`; persisten
 logic against `backend/src/services/scanService.js`; API wiring against
 `backend/src/controllers/apiController.js` and `backend/src/routes/api.js`. See
 [09 — Backend and API](09_BACKEND_AND_API.md) for endpoint requests and responses, and
-[12 — Report Generation](12_REPORT_GENERATION.md) for how stored rows become reports.
+[12 — Report Generation](12_REPORT_GENERATION.md) for how stored rows become reports. The
+[20 — User & Privilege Auditor](20_USER_AUDITOR.md) and
+[21 — File Permissions Auditor](21_FILE_PERMISSIONS_AUDITOR.md) describe the two newest modules
+whose findings and checks use these same tables.
 
 > **Illustrative examples.** All UUIDs, fingerprints, timestamps, and values in section 6 are
 > fictional examples written to show the shape of a row. They are not extracted from a real database.
@@ -76,7 +79,8 @@ database column names; API responses use the camelCase names shown in [section 5
 
 All four module definitions are seeded on every database open with `ON CONFLICT(id) DO UPDATE`,
 so their names/descriptions stay in sync with `backend/src/constants.js`. Seeding the table does
-not enable a module: scheduling comes from `AUDIT_MODULES`, which defaults to `ssh,firewall`.
+not enable a module: scheduling comes from `AUDIT_MODULES`, which now defaults to
+`ssh,firewall,users,permissions` through `DEFAULT_AUDIT_MODULES`.
 
 ### `scans`
 
@@ -329,7 +333,7 @@ hash-like strings such as `$6$abc...` are replaced with `[redacted]` before stor
 | --- | --- |
 | `schema_version` | `1` |
 | `bind_host` | `127.0.0.1` |
-| `audit_modules` | `ssh,firewall` |
+| `audit_modules` | `ssh,firewall,users,permissions` |
 | `max_scan_files` | `5000` |
 | `scan_timeout_ms` | `20000` |
 | `sensitive_paths` | `/etc/ssh,/etc/sudoers.d` |
@@ -344,8 +348,9 @@ hash-like strings such as `$6$abc...` are replaced with `[redacted]` before stor
 1. Reject a concurrent run with `409 SCAN_IN_PROGRESS` if the in-memory lock or a `running` row exists.
 2. Generate a UUID, capture `started_at`, and collect host facts via `getSystemInfo()`. Insert the
    `scans` row with `status = 'running'`, `summary_json = '{}'`, and `host_json`.
-3. Run each enabled module (`ssh`, `firewall` by default). A scanner that throws is converted into a
-   `partial` result with one INFORMATIONAL finding instead of aborting the scan.
+3. Run each enabled module (`ssh`, `firewall`, `users`, and `permissions` by default). A scanner that
+   throws is converted into a `partial` result with one INFORMATIONAL finding instead of aborting
+   the scan.
 4. Finalize findings: scrub secrets, assign fingerprint/UUID/detected time, deduplicate, and carry
    over the previous workflow status for the same fingerprint.
 5. Insert findings and checks in one transaction (`UNIQUE` constraints prevent duplicates within a scan).
@@ -397,7 +402,7 @@ Important details:
   `scans.comparison_json` for the newest completed scan. The API comparison does not overwrite that
   stored value.
 
-A practical `curl` example is in section 6.14 of [09 — Backend and API](09_BACKEND_AND_API.md).
+A practical `curl` example is in section 6.18 of [09 — Backend and API](09_BACKEND_AND_API.md).
 
 ---
 

@@ -2,8 +2,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { parseGroup, parsePasswd } from '../utils/accounts.js';
 import { assertSafeAbsolutePath, formatMode, isExcludedPath } from '../utils/paths.js';
+import { evaluatePermissionChecks } from '../modules/permissions/permissionChecks.js';
 
 const REFERENCE = 'https://www.cisecurity.org/benchmark/distribution_independent_linux';
+
+// Shared temporary directories are inspected directly with lstat only. They
+// are deliberately never walked, including /dev/shm which sits under /dev.
+const TEMP_DIRS = ['/tmp', '/var/tmp', '/dev/shm'];
 
 const EXPECTED_SUID = new Set([
   'sudo',
@@ -63,7 +68,66 @@ function fileEvidence(filePath, stat, extra = {}) {
   };
 }
 
+function isTempPath(filePath) {
+  return TEMP_DIRS.some((dir) => filePath === dir || filePath.startsWith(`${dir}/`));
+}
+
+function isSensitivePath(filePath, sensitiveSet) {
+  return (
+    sensitiveSet.has(filePath) ||
+    SENSITIVE_NAMES.has(filePath) ||
+    filePath.includes(`${path.sep}sudoers.d${path.sep}`) ||
+    filePath.endsWith(`${path.sep}sudoers`)
+  );
+}
+
+// Only regular files are categorized as sensitive files. Directories are
+// assessed as paths (PERM-008) so a world-writable sudoers.d directory is not
+// confused with a sudoers policy file.
+function sensitiveCategory(filePath, sensitiveSet, stat) {
+  if (!stat.isFile()) return null;
+  const base = path.basename(filePath);
+  if (base === 'shadow' || base === 'gshadow') return 'shadow';
+  if (base === 'sudoers' || filePath.includes(`${path.sep}sudoers.d${path.sep}`)) return 'sudoers';
+  if (/^ssh_host_[A-Za-z0-9]+_key$/.test(base)) return 'sshHostKey';
+  if (PRIVATE_KEY.test(base)) return 'sshPrivateKey';
+  if (base === 'authorized_keys') return 'authorizedKeys';
+  if (sensitiveSet.has(filePath) || SENSITIVE_NAMES.has(filePath)) return 'general';
+  return null;
+}
+
+// Package lookup is used only for unexpected privileged binaries. The runner
+// is allow-listed, so a denied, missing or failed query is simply recorded as
+// unknown ownership; it is never treated as a clean result.
+async function inspectPackage(run, fullPath, cache) {
+  if (cache.has(fullPath)) return cache.get(fullPath);
+  let info;
+  if (typeof run !== 'function') {
+    info = { status: 'unknown', name: null, reason: 'no-runner' };
+  } else {
+    try {
+      const result = await run('dpkg-query', ['-S', fullPath]);
+      if (!result || result.availability !== 'ok' || result.code !== 0) {
+        info = { status: 'unknown', name: null, reason: result?.availability || 'unavailable' };
+      } else {
+        const line = String(result.stdout || '')
+          .split('\n')
+          .find((entry) => entry.includes(fullPath) && /^\S+:\s*\//.test(entry));
+        const name = line ? line.slice(0, line.indexOf(':')).trim() : '';
+        info = name
+          ? { status: 'owned', name }
+          : { status: 'unknown', name: null, reason: line ? 'unparsable' : 'no-match' };
+      }
+    } catch {
+      info = { status: 'unknown', name: null, reason: 'query-failed' };
+    }
+  }
+  cache.set(fullPath, info);
+  return info;
+}
+
 export async function auditPermissions({
+  run,
   sensitivePaths = ['/etc/ssh', '/etc/sudoers.d'],
   sensitiveFiles = [...SENSITIVE_NAMES],
   suidPaths = ['/bin', '/sbin', '/usr/bin', '/usr/sbin'],
@@ -88,11 +152,74 @@ export async function auditPermissions({
   const homeRoots = uniqueSafe(sshHomes, limitations);
   const sensitiveSet = new Set(uniqueSafe(sensitiveFiles, limitations));
   const visited = new Set();
+  const packageCache = new Map();
+
+  // Facts are collected for the pure check engine. They contain metadata
+  // only: no file contents, hashes, or contents of command output.
+  const facts = {
+    sensitiveFiles: [],
+    suidBinaries: [],
+    tempDirs: [],
+    worldWritablePaths: [],
+    symlinks: [],
+    baseline: { suid: 0, sgid: 0 },
+    scan: {
+      visited: 0,
+      truncated: false,
+      deniedCount: 0,
+      dirsScanned: roots.length + suidRoots.length,
+      maxFiles,
+      timeoutMs,
+    },
+    packageTool: { runProvided: typeof run === 'function' },
+    shadowGid,
+  };
+
+  function recordPath(full, stat) {
+    const mode = stat.mode & 0o7777;
+    const category = sensitiveCategory(full, sensitiveSet, stat);
+    if (category) {
+      facts.sensitiveFiles.push({
+        path: full,
+        category,
+        exists: true,
+        symlink: false,
+        mode,
+        uid: stat.uid,
+        gid: stat.gid,
+        worldWritable: (mode & 0o002) !== 0,
+        groupWritable: (mode & 0o020) !== 0,
+        worldReadable: (mode & 0o004) !== 0,
+        groupReadable: (mode & 0o040) !== 0,
+        isDir: stat.isDirectory(),
+      });
+    }
+    const writable = (mode & 0o002) !== 0;
+    const privileged = (mode & 0o6000) !== 0;
+    const duplicateFile = Boolean(category) && stat.isFile();
+    if (writable && !privileged && !isTempPath(full) && !duplicateFile) {
+      facts.worldWritablePaths.push({
+        path: full,
+        isDir: stat.isDirectory(),
+        sensitive: isSensitivePath(full, sensitiveSet),
+        mode,
+        uid: stat.uid,
+        gid: stat.gid,
+      });
+    }
+  }
 
   async function consider(full, stat) {
     if (visited.has(full)) return;
     visited.add(full);
     if (stat.isSymbolicLink()) {
+      facts.symlinks.push({
+        path: full,
+        mode: stat.mode & 0o7777,
+        uid: stat.uid,
+        gid: stat.gid,
+        sensitive: isSensitivePath(full, sensitiveSet),
+      });
       if (sensitiveSet.has(full) || SENSITIVE_NAMES.has(full)) {
         findings.push(
           finding({
@@ -110,6 +237,7 @@ export async function auditPermissions({
     }
     assessSensitive(full, stat, findings, shadowGid, sensitiveSet);
     assessHostKey(full, stat, findings);
+    recordPath(full, stat);
   }
 
   for (const file of sensitiveSet) {
@@ -138,6 +266,27 @@ export async function auditPermissions({
       const sgid = (stat.mode & 0o2000) !== 0;
       if (!suid && !sgid) return;
       const base = path.basename(full);
+      const expected = EXPECTED_SUID.has(base) || EXPECTED_SGID.has(base);
+      const knownExtra = KNOWN_EXTRA_SUID.has(base);
+      // Only unexpected privileged binaries trigger a package query.
+      const packageInfo =
+        expected || knownExtra
+          ? { status: 'not_required', name: null }
+          : await inspectPackage(run, full, packageCache);
+      facts.suidBinaries.push({
+        path: full,
+        base,
+        suid,
+        sgid,
+        mode: stat.mode & 0o7777,
+        uid: stat.uid,
+        gid: stat.gid,
+        expected,
+        knownExtra,
+        worldWritable: (stat.mode & 0o002) !== 0,
+        groupWritable: (stat.mode & 0o020) !== 0,
+        package: packageInfo,
+      });
       const worldWritable = (stat.mode & 0o002) !== 0;
       if (worldWritable && (suid || sgid)) {
         findings.push(
@@ -209,11 +358,40 @@ export async function auditPermissions({
       evidence: { files: expectedSgid.slice(0, 40) },
     });
   }
+  facts.baseline.suid = expectedSuid.length;
+  facts.baseline.sgid = expectedSgid.length;
 
   const sshDirs = await sshDirectories(homeRoots, accounts.accounts, fsImpl, limitations);
   for (const directory of sshDirs) {
-    await inspectSshDir(directory, fsImpl, findings, observations, limitations, accounts.accounts);
+    await inspectSshDir(directory, fsImpl, findings, observations, limitations, accounts.accounts, facts);
   }
+
+  for (const temp of TEMP_DIRS) {
+    try {
+      const stat = await fsImpl.lstat(temp);
+      facts.tempDirs.push({
+        path: temp,
+        exists: true,
+        symlink: stat.isSymbolicLink(),
+        mode: stat.mode & 0o7777,
+        uid: stat.uid,
+        gid: stat.gid,
+        sticky: (stat.mode & 0o1000) !== 0,
+        worldWritable: (stat.mode & 0o002) !== 0,
+        isDir: stat.isDirectory(),
+      });
+    } catch (error) {
+      facts.tempDirs.push({
+        path: temp,
+        exists: error.code === 'ENOENT' ? false : true,
+        error: error.code || 'unreadable',
+      });
+    }
+  }
+
+  facts.scan.visited = state.seen;
+  facts.scan.truncated = state.truncated;
+  facts.scan.deniedCount = state.denied.length;
 
   if (state.truncated) limitations.push('File inspection stopped at the configured file or time limit.');
   if (state.denied.length > 0) {
@@ -230,12 +408,27 @@ export async function auditPermissions({
     evidence: { maxFiles, timeoutMs },
   });
 
+  const checks = evaluatePermissionChecks(facts);
+
   return {
     moduleId: 'permissions',
     status: limitations.length > 0 ? 'partial' : 'completed',
     observations,
     findings,
+    checks,
     limitations,
+    meta: {
+      filesVisited: state.seen,
+      maxFiles,
+      timeoutMs,
+      truncated: state.truncated,
+      packageOwnership: { runProvided: typeof run === 'function' },
+      tempDirectories: facts.tempDirs.map((item) => ({
+        path: item.path,
+        sticky: Boolean(item.sticky),
+        error: item.error || null,
+      })),
+    },
   };
 }
 
@@ -463,7 +656,7 @@ async function sshDirectories(homeRoots, accounts, fsImpl, limitations) {
   return [...dirs];
 }
 
-async function inspectSshDir(directory, fsImpl, findings, observations, limitations, accounts) {
+async function inspectSshDir(directory, fsImpl, findings, observations, limitations, accounts, facts = null) {
   let stat;
   try {
     stat = await fsImpl.lstat(directory);
@@ -477,6 +670,15 @@ async function inspectSshDir(directory, fsImpl, findings, observations, limitati
     return;
   }
   if (stat.isSymbolicLink()) {
+    if (facts) {
+      facts.symlinks.push({
+        path: directory,
+        mode: stat.mode & 0o7777,
+        uid: stat.uid,
+        gid: stat.gid,
+        sensitive: true,
+      });
+    }
     findings.push(
       finding({
         title: 'SSH directory is a symbolic link',
@@ -523,6 +725,15 @@ async function inspectSshDir(directory, fsImpl, findings, observations, limitati
       continue;
     }
     if (item.isSymbolicLink()) {
+      if (facts) {
+        facts.symlinks.push({
+          path: full,
+          mode: item.mode & 0o7777,
+          uid: item.uid,
+          gid: item.gid,
+          sensitive: true,
+        });
+      }
       observations.push({ check: 'ssh-symlink-skipped', result: full, evidence: { path: full } });
       continue;
     }
@@ -530,6 +741,23 @@ async function inspectSshDir(directory, fsImpl, findings, observations, limitati
     const privateKey = PRIVATE_KEY.test(name);
     const authorized = name === 'authorized_keys';
     if (!privateKey && !authorized) continue;
+    if (facts) {
+      const mode = item.mode & 0o7777;
+      facts.sensitiveFiles.push({
+        path: full,
+        category: privateKey ? 'sshPrivateKey' : 'authorizedKeys',
+        exists: true,
+        symlink: false,
+        mode,
+        uid: item.uid,
+        gid: item.gid,
+        worldWritable: (mode & 0o002) !== 0,
+        groupWritable: (mode & 0o020) !== 0,
+        worldReadable: (mode & 0o004) !== 0,
+        groupReadable: (mode & 0o040) !== 0,
+        isDir: false,
+      });
+    }
     const other = (item.mode & 0o077) !== 0;
     if (!other) continue;
     findings.push(

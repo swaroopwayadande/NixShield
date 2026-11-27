@@ -24,6 +24,10 @@ export function createApiRouter({ db, scans, config }) {
   router.post('/audit/run/ssh', validate(noInputSchema), api.runModuleAudit('ssh'));
   router.get('/audit/firewall', validate(noInputSchema), api.moduleAudit('firewall'));
   router.post('/audit/run/firewall', validate(noInputSchema), api.runModuleAudit('firewall'));
+  router.get('/audit/users', validate(noInputSchema), api.moduleAudit('users'));
+  router.post('/audit/run/users', validate(noInputSchema), api.runModuleAudit('users'));
+  router.get('/audit/permissions', validate(noInputSchema), api.moduleAudit('permissions'));
+  router.post('/audit/run/permissions', validate(noInputSchema), api.runModuleAudit('permissions'));
   router.post('/scans', validate(noInputSchema), api.createScan);
   router.get('/scans', validate(listScansSchema), api.listScans);
   router.get('/scans/:id', validate(scanIdSchema), api.getScan);

@@ -93,7 +93,7 @@ development aid that surfaces unsafe patterns; it does not add features.
 
 `frontend/src/App.jsx` wraps everything in `<BrowserRouter>`, then a single `<Suspense>` with the
 fallback text **`Loading workspace…`**. Inside it is one layout route (`<AppShell />`) whose
-`<Outlet />` renders exactly one of eight **lazily imported** pages.
+`<Outlet />` renders exactly one of ten **lazily imported** pages.
 
 ```mermaid
 flowchart TD
@@ -105,6 +105,8 @@ flowchart TD
     F --> G["index → OverviewPage"]
     F --> H["ssh → SshPage"]
     F --> I["firewall → FirewallPage"]
+    F --> I2["users → UsersPage"]
+    F --> I3["permissions → PermissionsPage"]
     F --> J["findings → FindingsPage"]
     F --> K["history → HistoryPage"]
     F --> L["reports → ReportsPage"]
@@ -117,6 +119,8 @@ flowchart TD
 | `/` | `OverviewPage` | `./pages/OverviewPage` |
 | `/ssh` | `SshPage` | `./pages/SshPage` |
 | `/firewall` | `FirewallPage` | `./pages/FirewallPage` |
+| `/users` | `UsersPage` | `./pages/UsersPage` |
+| `/permissions` | `PermissionsPage` | `./pages/PermissionsPage` |
 | `/findings` | `FindingsPage` | `./pages/FindingsPage` |
 | `/history` | `HistoryPage` | `./pages/HistoryPage` |
 | `/reports` | `ReportsPage` | `./pages/ReportsPage` |
@@ -144,12 +148,14 @@ made. The API binds to loopback only."**
 | Overview | `/` | `LayoutDashboard` | `end: true`, so it is active only on the exact root path |
 | SSH Security | `/ssh` | `TerminalSquare` | Active on `/ssh` |
 | Firewall Security | `/firewall` | `Flame` | Active on `/firewall` |
+| Users & Privilege | `/users` | `Users` | Active on `/users` |
+| File Permissions | `/permissions` | `FolderLock` | Active on `/permissions` |
 | Findings | `/findings` | `ListChecks` | Active on `/findings` |
 | Audit History | `/history` | `History` | Active on `/history` |
 | Reports | `/reports` | `FileText` | Active on `/reports` |
 | Settings | `/settings` | `Settings` | Active on `/settings` |
 
-That is **seven enabled links**. The component also contains an `if (item.upcoming)` branch that
+That is **nine enabled links**. The component also contains an `if (item.upcoming)` branch that
 renders a disabled `<span>` with an `aria-disabled="true"` attribute and an "upcoming" badge.
 **No item in the current `NAV` array has an `upcoming` property**, so that branch is dormant: it is
 source code prepared for a future module but is never displayed.
@@ -189,7 +195,11 @@ const client = axios.create({
 | `runSshAudit()` | `POST /audit/run/ssh` with `{}` | Yes — SSH page | `response.data.data` |
 | `getFirewallAudit()` | `GET /audit/firewall` | Yes — Firewall page | `response.data.data` |
 | `runFirewallAudit()` | `POST /audit/run/firewall` with `{}` | Yes — Firewall page | `response.data.data` |
-| `updateFindingStatus(id, status)` | `PATCH /findings/:id/status` with `{ status }` | Yes — SSH page, Findings page | `response.data.data` |
+| `getUsersAudit()` | `GET /audit/users` | Yes — Users & Privilege page | `response.data.data` |
+| `runUsersAudit()` | `POST /audit/run/users` with `{}` | Yes — Users & Privilege page | `response.data.data` |
+| `getPermissionsAudit()` | `GET /audit/permissions` | Yes — File Permissions page | `response.data.data` |
+| `runPermissionsAudit()` | `POST /audit/run/permissions` with `{}` | Yes — File Permissions page | `response.data.data` |
+| `updateFindingStatus(id, status)` | `PATCH /findings/:id/status` with `{ status }` | Yes — SSH, Users, Permissions, Findings pages | `response.data.data` |
 
 Two details explain how errors and data are handled:
 
@@ -233,8 +243,8 @@ All components are named exports in `frontend/src/components/`.
 ### 7.1 Overview (`/`)
 
 Calls `getOverview()`. It renders, in order: a Refresh button and `Open SSH audit` link, a
-"no completed audit stored yet" notice when needed, `ScoreGauge`, **ten `StatCard`s**, two
-`ModuleCard`s, `SeverityChart`, a transparent score-calculation list, `SystemInfoPanel`, and a
+"no completed audit stored yet" notice when needed, `ScoreGauge`, **ten `StatCard`s**, up to four
+`ModuleCard`s (one per enabled module), `SeverityChart`, a transparent score-calculation list, `SystemInfoPanel`, and a
 `Recent audit activity` table.
 
 | Stat card | Value source |
@@ -250,8 +260,8 @@ The scoring list iterates `Object.entries(data.scoring.weights)` and prints
 `scoring.note`. When `data.checkCounts` exists, a cyan note explains that
 `ERROR`, `SKIPPED`, and `NOT_APPLICABLE` checks are not counted as failures.
 
-Module links are derived from module IDs: `ssh → /ssh`, `firewall → /firewall`, anything else gets
-no `href`.
+Module links are derived from module IDs: `ssh → /ssh`, `firewall → /firewall`,
+`users → /users`, `permissions → /permissions`; anything else gets no `href`.
 
 ### 7.2 SSH Security (`/ssh`)
 
@@ -294,7 +304,24 @@ Two sections are specific to this page:
 If no listeners were parsed, the page suggests confirming that `ss` is installed and rerunning the
 audit.
 
-### 7.4 Findings (`/findings`)
+### 7.4 Users & Privilege (`/users`)
+
+Calls `getUsersAudit()` on load; the `Run read-only audit` button calls `runUsersAudit()` and then
+reloads through `getUsersAudit()`. Its header reads `Module 3 of 4`. It uses the same six check
+filters, check list, evidence detail pane, stored findings list, and workflow-status dropdown as
+the SSH page. The evidence strings come from the hash-free user check engine, so no password hash
+can appear in the detail pane. See [20 — User & Privilege Auditor](20_USER_AUDITOR.md).
+
+### 7.5 File Permissions (`/permissions`)
+
+Calls `getPermissionsAudit()` on load; `Run read-only audit` calls `runPermissionsAudit()` and
+reloads. Its header reads `Module 4 of 4`. It provides the same check filters, evidence detail,
+stored findings, and workflow status control. Permission evidence is metadata only (path, mode,
+owner, group, and flags), and the page presents warnings such as unexpected SUID binaries as
+review items rather than proven attacks. See
+[21 — File Permissions Auditor](21_FILE_PERMISSIONS_AUDITOR.md).
+
+### 7.6 Findings (`/findings`)
 
 Calls `getModules()` and `listFindings(...)` together with `Promise.all`, requesting
 `limit: 200, offset: 0`. Empty filter values are converted to `undefined` so they are omitted from
@@ -311,7 +338,7 @@ The right pane shows the selected finding's severity, status, title, description
 resource, risk, remediation, JSON-formatted evidence, optional reference, and the same workflow
 status dropdown used on the SSH page.
 
-### 7.5 Audit History (`/history`)
+### 7.7 Audit History (`/history`)
 
 Calls `getHistory(100, 0)`. The table shows checkbox, short audit ID, status, finding score, check
 score, checks (`total (passed pass)`), completion time, and actions.
@@ -326,7 +353,7 @@ The comparison panel labels the left audit as the newer one and the right as the
 shows three metrics (`New findings`, `Persistent`, `Resolved`) and three lists containing
 `severity · title` entries or `None`.
 
-### 7.6 Reports (`/reports`)
+### 7.8 Reports (`/reports`)
 
 Calls `getHistory(100, 0)` and keeps only scans whose `status === 'completed'`. A select lists the
 completed audits as `<short id> · <time> · score <score>`, and three figures show finding score,
@@ -346,7 +373,7 @@ When no completed audit exists, the page instructs the user to run an audit from
 Firewall page first. [12 — Report Generation](12_REPORT_GENERATION.md) explains how these files
 are produced.
 
-### 7.7 Settings (`/settings`)
+### 7.9 Settings (`/settings`)
 
 Calls `getSettings()`, `getSystemInfo()`, and `getModules()` in parallel, then renders three
 read-only sections: `Running configuration`, `Host context`, and `Registered modules`. The page
@@ -357,14 +384,14 @@ states that options must be changed in `.env` followed by an API restart.
 | Bind host | `settings.bindHost`, with the note "Only loopback addresses are accepted." |
 | API port | `settings.port` |
 | Allowed browser origin | `settings.corsOrigin` |
-| Enabled audit modules | `settings.auditModules.join(', ')`, with a note that user/privilege and file-permission engines stay disabled |
+| Enabled audit modules | `settings.auditModules.join(', ')` — by default `ssh, firewall, users, permissions` |
 | Request limit per minute | `settings.rateLimitMax` |
 | Command timeout | **`settings.scanTimeoutMs`** (see section 12) |
 | File scan limit | `settings.maxScanFiles` or `Not reported` |
 | Database | `settings.database` or `Not reported` |
 | Host changes | `Disabled (read-only)` when `settings.readOnly` is truthy, otherwise `Unknown` |
 
-### 7.8 Not found (`*`)
+### 7.10 Not found (`*`)
 
 `NotFoundPage` is a small card with `404`, `Page not available`, a note that the screen is "not
 part of Phase 5", and a link back to `/`.
@@ -395,6 +422,8 @@ flowchart TD
 | Overview | `Loading host posture…` | Yes |
 | SSH | `Loading the SSH audit…` | Runs a new audit instead of a plain refresh |
 | Firewall | `Loading the firewall audit…` | Runs a new audit instead of a plain refresh |
+| Users & Privilege | `Loading the users audit…` | Runs a new audit instead of a plain refresh |
+| File Permissions | `Loading the permissions audit…` | Runs a new audit instead of a plain refresh |
 | Findings | `Loading…` in the count line | Yes |
 | History | `Loading…` in the count line | Yes |
 | Reports | `Loading completed audits…` | Yes |
@@ -453,9 +482,10 @@ not evidence about your host):
 | `format-*.js` | 0.19 kB (0.17 kB) | Date/number/ID display helpers |
 | `index-*.css` | 24.34 kB (5.56 kB) | Tailwind CSS output |
 
-The build completed successfully with 2302 modules transformed; the largest chunk stayed below
-Vite's default 500 kB warning threshold. The generated `frontend/dist/index.html` is what
-`npm start` serves from Express.
+The current build also emits `UsersPage-*.js` and `PermissionsPage-*.js` lazy chunks for the two
+new pages (their exact sizes vary with dependency versions). A verified build completed
+successfully with the largest chunk below Vite's default 500 kB warning threshold. The generated
+`frontend/dist/index.html` is what `npm start` serves from Express.
 
 ---
 
@@ -497,14 +527,16 @@ broken image links. The tables below are placement slots for a future contributo
 
 | Section | Suggested filename | What to capture | Suggested caption |
 | --- | --- | --- | --- |
-| 4 — shell | `11-app-shell.png` | Sidebar with seven links and the read-only notice | Illustrative screenshot — navigation shell |
+| 4 — shell | `11-app-shell.png` | Sidebar with nine links and the read-only notice | Illustrative screenshot — navigation shell |
 | 7.1 — Overview | `11-overview.png` | Gauge, all ten stat cards, module cards, and severity chart | Illustrative screenshot — overview with example audit data |
 | 7.2 — SSH | `11-ssh-checks.png` | Filter row, check list, and evidence detail pane | Illustrative screenshot — SSH check evidence |
 | 7.3 — Firewall | `11-firewall-listeners.png` | Listening socket inventory table | Illustrative screenshot — listener inventory |
-| 7.4 — Findings | `11-findings.png` | Filters, results list, and JSON evidence | Illustrative screenshot — findings workspace |
-| 7.5 — History | `11-history-compare.png` | Two selected audits and the comparison panel | Illustrative screenshot — audit comparison |
-| 7.6 — Reports | `11-reports.png` | Completed-audit selector and four download links | Illustrative screenshot — report links |
-| 7.7 — Settings | `11-settings.png` | Read-only configuration and host context | Illustrative screenshot — read-only settings |
+| 7.4 — Users | `11-users-checks.png` | User check list, evidence, and stored findings | Illustrative screenshot — account check evidence |
+| 7.5 — Permissions | `11-permissions-checks.png` | Permission check list and evidence detail | Illustrative screenshot — metadata-only check evidence |
+| 7.6 — Findings | `11-findings.png` | Filters, results list, and JSON evidence | Illustrative screenshot — findings workspace |
+| 7.7 — History | `11-history-compare.png` | Two selected audits and the comparison panel | Illustrative screenshot — audit comparison |
+| 7.8 — Reports | `11-reports.png` | Completed-audit selector and four download links | Illustrative screenshot — report links |
+| 7.9 — Settings | `11-settings.png` | Read-only configuration and host context | Illustrative screenshot — read-only settings |
 
 Until an image is actually present, leave these as plain table rows. Do not insert an
 empty image link pointing at a file that does not exist.
@@ -521,7 +553,7 @@ These are observations from the source, recorded so readers are not surprised.
 | Unreachable fallback text | `ModuleCard.jsx` renders `Available in Phase 3` only when `href` is missing; Overview passes `/ssh` and `/firewall` for both current modules. | The fallback string exists in source but is not shown in the running UI. |
 | Unused API helpers | `listScans()` and `runScan()` are exported but never imported by a page. | The UI uses `getHistory()` and module-specific `runSshAudit()` / `runFirewallAudit()` instead. |
 | Settings label mismatch | The `Command timeout` row displays `settings.scanTimeoutMs`, while the API also returns `settings.commandTimeoutMs`. | With default configuration the row shows **20000 ms** (scan budget) rather than **8000 ms** (per-command timeout). The underlying API and `.env` options are both correct. |
-| Mixed phase labels | Page headers read `Phase 1` (Overview), `Module 1 of 2` (SSH), `Module 2 of 2` (Firewall), `Phase 4` (Findings/History/Settings), and `Phase 5` (Reports/NotFound). | These are labels only; all seven routes are enabled and working. The [README](../../README.md) states that all six planned phases are implemented. |
+| Mixed module labels | SSH still reads `Module 1 of 2` and Firewall `Module 2 of 2`, while Users reads `Module 3 of 4` and Permissions `Module 4 of 4`. Overview, Findings, History, and Settings use `Phase 1`/`Phase 4`; Reports and NotFound use `Phase 5`. | These are cosmetic header labels only. All nine workspace routes are enabled and working; the stale `of 2` labels do not mean those modules were removed. |
 | Two INFO spellings | `SeverityBadge` styles `INFO` and `INFORMATIONAL` identically; `SeverityChart` plots `INFORMATIONAL`; SSH check detail hides the badge for `INFO`. | Both spellings are handled deliberately; they are not a missing severity. |
 | Test-only polyfills | `ResizeObserver` and `matchMedia` are stubbed in `frontend/src/test/setup.js`. | They exist so chart components and browser APIs do not break under jsdom. |
 
@@ -532,7 +564,9 @@ These are observations from the source, recorded so readers are not surprised.
 - [Documentation index](INDEX.md) — full reading order and document map.
 - [04 — Linux Fundamentals](04_LINUX_FUNDAMENTALS.md) — Linux terms used by the dashboard.
 - [05 — SSH Security Auditor](05_SSH_AUDITOR.md) — meaning of every SSH check shown on `/ssh`.
+- [20 — User & Privilege Auditor](20_USER_AUDITOR.md) — meaning of every check shown on `/users`.
+- [21 — File Permissions Auditor](21_FILE_PERMISSIONS_AUDITOR.md) — meaning of every check shown on `/permissions`.
 - [14 — Installation and Setup](14_INSTALLATION_AND_SETUP.md) — install, configure, and start the app.
-- [15 — Testing and Verification](15_TESTING_AND_VERIFICATION.md) — the seven frontend tests and how to run them.
+- [15 — Testing and Verification](15_TESTING_AND_VERIFICATION.md) — the nine frontend tests and how to run them.
 - [16 — Troubleshooting](16_TROUBLESHOOTING.md) — proxy, CORS, `EADDRINUSE`, and other UI failures.
 - [Main README](../../README.md) — quick start and API endpoint list.

@@ -6,7 +6,7 @@
 | 2 | Request lifecycle and middleware order |
 | 3 | Response and error conventions |
 | 4 | Runtime configuration |
-| 5 | Endpoint index: all 23 registered routes |
+| 5 | Endpoint index: all 27 registered routes |
 | 6 | Endpoint reference with working `curl` examples |
 | 7 | Common mistakes and how to read an error |
 
@@ -35,7 +35,8 @@ function reads or writes local data and sends back a response.
 
 NixShield's backend does three jobs:
 
-1. **Runs read-only audits** of SSH and firewall configuration on the local machine.
+1. **Runs read-only audits** of SSH, firewall, user/privilege, and file-permission configuration on
+   the local machine (44 stable checks across four modules).
 2. **Stores each audit** in a local SQLite database so it can be viewed later
    ([document 10](10_DATABASE_AND_HISTORY.md)).
 3. **Serves the dashboard** and exports reports in four formats
@@ -47,7 +48,7 @@ NixShield's backend does three jobs:
 | --- | --- |
 | `backend/src/server.js` | Process entry point: loads config, opens the database, starts `app.listen()` |
 | `backend/src/app.js` | Builds the Express app, installs middleware, mounts `/api`, serves the built frontend |
-| `backend/src/routes/api.js` | Registers the 23 API routes and attaches a Zod validation schema to each |
+| `backend/src/routes/api.js` | Registers the 27 API routes and attaches a Zod validation schema to each |
 | `backend/src/routes/schemas.js` | Strict schemas describing allowed body, params, and query fields |
 | `backend/src/middleware/validate.js` | Runs the schema and puts the parsed data in `req.valid` |
 | `backend/src/controllers/apiController.js` | Request handlers; calls services and sends responses |
@@ -67,7 +68,7 @@ flowchart LR
     D --> E[requireLocalhost]
     E --> F[JSON request log]
     F --> G[Rate limit on /api]
-    G --> H[Router: 23 routes]
+    G --> H[Router: 27 routes]
     H --> I[validate: strict Zod schema]
     I --> J[Controller]
     J --> K[Services: scan, system, report]
@@ -91,7 +92,7 @@ Order matters in Express: middleware runs top to bottom. The exact order is set 
 | 4 | `requireLocalhost` | Rejects any client whose socket address is not `127.0.0.1` or `::1` | Runs on all paths, including the static frontend |
 | 5 | `requestLog` | Logs one JSON line per finished request | Runs after the loopback guard, so rejected clients are not logged here |
 | 6 | `rateLimit` mounted at `/api` | Default 180 requests per 60 000 ms per client | Does not apply to static frontend files, only `/api` paths |
-| 7 | API router | Matches one of the 23 routes | Each route also calls `validate(schema)` |
+| 7 | API router | Matches one of the 27 routes | Each route also calls `validate(schema)` |
 | 8 | `notFound` on `/api` | Unknown `/api/...` path becomes a structured 404 | Prevents the SPA fallback from swallowing API typos |
 | 9 | Static files + SPA fallback | Serves `frontend/dist` if `index.html` exists; non-API `GET`s return that file | This is why browser routes like `/history` work after a build |
 | 10 | Final `notFound` + `errorHandler` | Catches unmatched requests and all errors | The only place a thrown error is formatted |
@@ -152,7 +153,7 @@ document (no `success` wrapper), and `/html`, `/csv`, `/pdf` return native conte
 | Status | Code | When it happens |
 | --- | --- | --- |
 | 200 | — | Normal success |
-| 201 | — | `POST /api/scans`, `POST /api/audit/run/ssh`, `POST /api/audit/run/firewall` |
+| 201 | — | `POST /api/scans`, `POST /api/audit/run/ssh`, `POST /api/audit/run/firewall`, `POST /api/audit/run/users`, `POST /api/audit/run/permissions` |
 | 204 | — | Successful `OPTIONS` preflight with an allowed `Origin` |
 | 400 | `VALIDATION` | Zod rejected body, params, or query (unknown keys or bad types included) |
 | 403 | `CORS` | `Origin` header does not exactly match `CORS_ORIGIN` |
@@ -201,9 +202,9 @@ curl -sS -i http://127.0.0.1:4780/api/scans/not-a-uuid
 | `HOST` | `127.0.0.1` | Bind address. Only `127.0.0.1`, `localhost`, and `::1` are accepted; anything else aborts startup |
 | `PORT` | `4780` | HTTP port; valid range 1–65535 |
 | `CORS_ORIGIN` | `http://127.0.0.1:5173` | Exact `Origin` value allowed by the CORS middleware |
-| `AUDIT_MODULES` | `ssh,firewall` | Modules scheduled by `runScan()`; `users` and `permissions` exist but are off by default |
+| `AUDIT_MODULES` | `ssh,firewall,users,permissions` | Modules scheduled by `runScan()`; all four are enabled by `DEFAULT_AUDIT_MODULES` |
 | `RATE_LIMIT_MAX` | `180` | Requests per 60 seconds on `/api` (range 1–10000) |
-| `MAX_SCAN_FILES` | `5000` | File cap used by the (currently disabled) permissions module |
+| `MAX_SCAN_FILES` | `5000` | File cap used by the active permissions module's bounded walk |
 | `SCAN_TIMEOUT_MS` | `20000` | Time budget for the permissions file walk |
 | `COMMAND_TIMEOUT_MS` | `8000` | Per-command timeout in the safe command runner |
 | `DB_PATH` | `data/nixshield.sqlite` (project-root relative) | SQLite file location, stored as an absolute path after resolution |
@@ -216,10 +217,11 @@ startup rather than silently falling back.
 
 ---
 
-## 5. Endpoint index: all 23 registered routes
+## 5. Endpoint index: all 27 registered routes
 
-These are the 23 `router.get/post/patch/delete(...)` calls in `backend/src/routes/api.js`, mounted at
-`/api` by `backend/src/app.js`.
+These are the 27 `router.get/post/patch/delete(...)` calls in `backend/src/routes/api.js`, mounted at
+`/api` by `backend/src/app.js`. There are 26 distinct method-and-path pairs because `/system` and
+`/system/info` share a handler.
 
 | # | Method | Path | Purpose | Frontend page | Source |
 | --- | --- | --- | --- | --- | --- |
@@ -232,20 +234,24 @@ These are the 23 `router.get/post/patch/delete(...)` calls in `backend/src/route
 | 7 | POST | `/api/audit/run/ssh` | Run scan(s), return SSH slice | SSH | `apiController.js`, `scanService.js` |
 | 8 | GET | `/api/audit/firewall` | Latest firewall scan + checks | Firewall | `apiController.js`, `scanService.js` |
 | 9 | POST | `/api/audit/run/firewall` | Run scan(s), return firewall slice | Firewall | `apiController.js`, `scanService.js` |
-| 10 | POST | `/api/scans` | Run all enabled modules | API helper only (`runScan`) | `apiController.js`, `scanService.js` |
-| 11 | GET | `/api/scans` | Audit list | API helper only (`listScans`) | `apiController.js`, `scanService.js` |
-| 12 | GET | `/api/scans/:id` | One audit with findings/checks | API helper only | `apiController.js`, `scanService.js` |
-| 13 | GET | `/api/history` | Audit history list | History, Reports | `apiController.js`, `scanService.js` |
-| 14 | GET | `/api/history/compare` | Compare two audits | History | `apiController.js`, `scanService.js` |
-| 15 | DELETE | `/api/history/:id` | Delete one audit | History | `apiController.js`, `db.js` |
-| 16 | GET | `/api/settings` | Read-only running config | Settings | `apiController.js` |
-| 17 | GET | `/api/findings` | Filter/paginate findings | Findings | `apiController.js`, `scanService.js` |
-| 18 | GET | `/api/findings/:id` | One finding | API helper only (`getFinding` in service) | `apiController.js`, `scanService.js` |
-| 19 | PATCH | `/api/findings/:id/status` | Change workflow status, rescore | Findings, SSH | `apiController.js`, `scanService.js` |
-| 20 | GET | `/api/reports/:id/json` | Raw JSON report | Reports | `apiController.js`, `reportService.js` |
-| 21 | GET | `/api/reports/:id/html` | Self-contained HTML report | Reports | `apiController.js`, `reportService.js` |
-| 22 | GET | `/api/reports/:id/csv` | Findings CSV download | Reports | `apiController.js`, `reportService.js` |
-| 23 | GET | `/api/reports/:id/pdf` | PDF download | Reports | `apiController.js`, `reportService.js` |
+| 10 | GET | `/api/audit/users` | Latest users scan + 12 checks | Users & Privilege | `apiController.js`, `scanService.js` |
+| 11 | POST | `/api/audit/run/users` | Run scan(s), return users slice | Users & Privilege | `apiController.js`, `scanService.js` |
+| 12 | GET | `/api/audit/permissions` | Latest permissions scan + 10 checks | File Permissions | `apiController.js`, `scanService.js` |
+| 13 | POST | `/api/audit/run/permissions` | Run scan(s), return permissions slice | File Permissions | `apiController.js`, `scanService.js` |
+| 14 | POST | `/api/scans` | Run all enabled modules | API helper only (`runScan`) | `apiController.js`, `scanService.js` |
+| 15 | GET | `/api/scans` | Audit list | API helper only (`listScans`) | `apiController.js`, `scanService.js` |
+| 16 | GET | `/api/scans/:id` | One audit with findings/checks | API helper only | `apiController.js`, `scanService.js` |
+| 17 | GET | `/api/history` | Audit history list | History, Reports | `apiController.js`, `scanService.js` |
+| 18 | GET | `/api/history/compare` | Compare two audits | History | `apiController.js`, `scanService.js` |
+| 19 | DELETE | `/api/history/:id` | Delete one audit | History | `apiController.js`, `db.js` |
+| 20 | GET | `/api/settings` | Read-only running config | Settings | `apiController.js` |
+| 21 | GET | `/api/findings` | Filter/paginate findings | Findings | `apiController.js`, `scanService.js` |
+| 22 | GET | `/api/findings/:id` | One finding | API helper only (`getFinding` in service) | `apiController.js`, `scanService.js` |
+| 23 | PATCH | `/api/findings/:id/status` | Change workflow status, rescore | Findings, SSH, Users, Permissions | `apiController.js`, `scanService.js` |
+| 24 | GET | `/api/reports/:id/json` | Raw JSON report | Reports | `apiController.js`, `reportService.js` |
+| 25 | GET | `/api/reports/:id/html` | Self-contained HTML report | Reports | `apiController.js`, `reportService.js` |
+| 26 | GET | `/api/reports/:id/csv` | Findings CSV download | Reports | `apiController.js`, `reportService.js` |
+| 27 | GET | `/api/reports/:id/pdf` | PDF download | Reports | `apiController.js`, `reportService.js` |
 
 ### Setup for the examples
 
@@ -256,7 +262,7 @@ project already requires.
 ```bash
 BASE=http://127.0.0.1:4780/api
 
-# Create a scan if you do not have one yet (see endpoint 10)
+# Create a scan if you do not have one yet (see endpoint 14)
 curl -sS -X POST -H 'Content-Type: application/json' -d '{}' "$BASE/scans"
 
 # Pick the newest scan ID and the first finding ID (illustrative helper)
@@ -305,7 +311,9 @@ curl -sS "$BASE/system"   # identical handler
 - **Success (200):** `{ "success": true, "data": { "modules": [ { "id": "ssh", "name": "SSH Security", "description": "...", "lastResult": { "status": "completed", "findingCount": 2 } } ] } }` (illustrative).
 - **Errors:** global rules only.
 - **Frontend:** Settings and Findings pages.
-- **Source:** `apiController.js` → `modules()`; module definitions in `backend/src/constants.js`.
+- **Source:** `apiController.js` → `modules()`; module definitions in `backend/src/constants.js`. With the
+  default configuration the response lists all four modules: `ssh`, `firewall`, `users`, and
+  `permissions`.
 
 ```bash
 curl -sS "$BASE/modules"
@@ -339,7 +347,7 @@ curl -sS "$BASE/audit/ssh"
 
 ### 6.7 `POST /api/audit/run/ssh`
 
-- **Purpose:** run `scans.runScan()` — **all enabled modules, not just SSH** — then return the SSH slice of the newest scan plus the full scan under `run`.
+- **Purpose:** run `scans.runScan()` — **all four enabled modules, not just SSH** — then return the SSH slice of the newest scan plus the full scan under `run`.
 - **Inputs:** empty JSON body `{}`; no query or params.
 - **Success (201):** `{ "success": true, "data": { "module": { "id": "ssh", ... }, "scan": { ... }, "checks": [ ... ], "summary": { ... }, "run": { "id": "...", "status": "completed", "score": 86, "findings": [ ... ] } } }` (fictional IDs).
 - **Errors:** 400 `VALIDATION` for any body content; 409 `SCAN_IN_PROGRESS`; 404 `MODULE_DISABLED`.
@@ -376,7 +384,59 @@ curl -sS "$BASE/audit/firewall"
 curl -sS -X POST -H 'Content-Type: application/json' -d '{}' "$BASE/audit/run/firewall"
 ```
 
-### 6.10 `POST /api/scans`
+### 6.10 `GET /api/audit/users`
+
+- **Purpose:** return the most recent **completed scan whose checks include the users module**, filtered to user findings and the 12 `USR-*` checks. Password hashes are never included in the response.
+- **Inputs:** none.
+- **Success (200):** `{ "success": true, "data": { "module": { "id": "users", "name": "User & Privilege", "description": "..." }, "scan": { ... }, "checks": [ ... ], "summary": { "total": 12, "passed": 7 }, "system": { ... } } }` (numbers fictional). With no matching scan, `scan` is `null`, `checks` is `[]`, and `summary` is `null` — still 200.
+- **Errors:** 404 `NOT_FOUND` if the module definition is missing; 404 `MODULE_DISABLED` if `users` is not in `AUDIT_MODULES`.
+- **Frontend:** Users & Privilege page (`getUsersAudit()`).
+- **Source:** `apiController.js` → `moduleAudit('users')`; `scanners/users.js`.
+
+```bash
+curl -sS "$BASE/audit/users"
+```
+
+### 6.11 `POST /api/audit/run/users`
+
+- **Purpose:** same full-scan behavior as 6.7 — all four enabled modules run — sliced for the users module; the complete scan is returned under `run`.
+- **Inputs:** empty JSON body `{}`; no query or params.
+- **Success (201):** `{ "success": true, "data": { "module": { "id": "users", ... }, "scan": { ... }, "checks": [ ... ], "summary": { ... }, "run": { ... } } }`.
+- **Errors:** 400 `VALIDATION`, 409 `SCAN_IN_PROGRESS`, 404 `MODULE_DISABLED`.
+- **Frontend:** Users & Privilege page "Run read-only audit" button (`runUsersAudit()`).
+- **Source:** `apiController.js` → `runModuleAudit('users')`.
+
+```bash
+curl -sS -X POST -H 'Content-Type: application/json' -d '{}' "$BASE/audit/run/users"
+```
+
+### 6.12 `GET /api/audit/permissions`
+
+- **Purpose:** return the most recent **completed scan whose checks include the permissions module**, filtered to permission findings and the 10 `PERM-*` checks. Evidence is metadata only — no file contents or key material.
+- **Inputs:** none.
+- **Success (200):** `{ "success": true, "data": { "module": { "id": "permissions", "name": "File Permissions", "description": "..." }, "scan": { ... }, "checks": [ ... ], "summary": { "total": 10, "passed": 8 }, "system": { ... } } }` (numbers fictional). With no matching scan, `scan` is `null`, `checks` is `[]`, and `summary` is `null` — still 200.
+- **Errors:** 404 `NOT_FOUND` if the module definition is missing; 404 `MODULE_DISABLED` if `permissions` is not in `AUDIT_MODULES`.
+- **Frontend:** File Permissions page (`getPermissionsAudit()`).
+- **Source:** `apiController.js` → `moduleAudit('permissions')`; `scanners/permissions.js`.
+
+```bash
+curl -sS "$BASE/audit/permissions"
+```
+
+### 6.13 `POST /api/audit/run/permissions`
+
+- **Purpose:** same full-scan behavior as 6.7 — all four enabled modules run — sliced for the permissions module; the complete scan is returned under `run`.
+- **Inputs:** empty JSON body `{}`; no query or params.
+- **Success (201):** `{ "success": true, "data": { "module": { "id": "permissions", ... }, "scan": { ... }, "checks": [ ... ], "summary": { ... }, "run": { ... } } }`.
+- **Errors:** 400 `VALIDATION`, 409 `SCAN_IN_PROGRESS`, 404 `MODULE_DISABLED`.
+- **Frontend:** File Permissions page "Run read-only audit" button (`runPermissionsAudit()`).
+- **Source:** `apiController.js` → `runModuleAudit('permissions')`.
+
+```bash
+curl -sS -X POST -H 'Content-Type: application/json' -d '{}' "$BASE/audit/run/permissions"
+```
+
+### 6.14 `POST /api/scans`
 
 - **Purpose:** run every enabled module and store one complete audit record.
 - **Inputs:** empty JSON body `{}` (strict schema).
@@ -389,7 +449,7 @@ curl -sS -X POST -H 'Content-Type: application/json' -d '{}' "$BASE/audit/run/fi
 curl -sS -X POST -H 'Content-Type: application/json' -d '{}' "$BASE/scans"
 ```
 
-### 6.11 `GET /api/scans`
+### 6.15 `GET /api/scans`
 
 - **Purpose:** list audits, newest first.
 - **Inputs (query):** `limit` integer 1–100 (default 20), `offset` integer 0–100000 (default 0). Unknown query keys are rejected.
@@ -402,7 +462,7 @@ curl -sS -X POST -H 'Content-Type: application/json' -d '{}' "$BASE/scans"
 curl -sS "$BASE/scans?limit=10&offset=0"
 ```
 
-### 6.12 `GET /api/scans/:id`
+### 6.16 `GET /api/scans/:id`
 
 - **Purpose:** fetch one audit with its findings and checks.
 - **Inputs:** path param `id` must be a UUID.
@@ -415,7 +475,7 @@ curl -sS "$BASE/scans?limit=10&offset=0"
 curl -sS "$BASE/scans/$SCAN_ID"
 ```
 
-### 6.13 `GET /api/history`
+### 6.17 `GET /api/history`
 
 - **Purpose:** the history list used by the UI. Its controller code is identical to `GET /api/scans`.
 - **Inputs (query):** `limit` (1–100, default 20), `offset` (0–100000, default 0).
@@ -428,7 +488,7 @@ curl -sS "$BASE/scans/$SCAN_ID"
 curl -sS "$BASE/history?limit=50&offset=0"
 ```
 
-### 6.14 `GET /api/history/compare?left=&right=`
+### 6.18 `GET /api/history/compare?left=&right=`
 
 - **Purpose:** compare two stored audits by finding fingerprint.
 - **Inputs (query, both required):** `left` and `right`, each a UUID. In the controller, **`left` is treated as the current scan and `right` as the baseline**; `comparison.previousScanId` is `right`.
@@ -442,7 +502,7 @@ mapfile -t IDS < <(curl -sS "$BASE/history?limit=2" | node -e 'let s="";process.
 curl -sS "$BASE/history/compare?left=${IDS[0]}&right=${IDS[1]}"
 ```
 
-### 6.15 `DELETE /api/history/:id`
+### 6.19 `DELETE /api/history/:id`
 
 - **Purpose:** delete one stored audit. The database has `ON DELETE CASCADE`, so its findings and checks go with it.
 - **Inputs:** path param `id` must be a UUID.
@@ -456,11 +516,11 @@ curl -sS "$BASE/history/compare?left=${IDS[0]}&right=${IDS[1]}"
 curl -sS -X DELETE "$BASE/history/$SCAN_ID"
 ```
 
-### 6.16 `GET /api/settings`
+### 6.20 `GET /api/settings`
 
 - **Purpose:** display the effective, read-only runtime configuration.
 - **Inputs:** none.
-- **Success (200):** `{ "success": true, "data": { "settings": { "bindHost": "127.0.0.1", "port": 4780, "corsOrigin": "http://127.0.0.1:5173", "auditModules": ["ssh", "firewall"], "rateLimitMax": 180, "maxScanFiles": 5000, "scanTimeoutMs": 20000, "commandTimeoutMs": 8000, "readOnly": true, "database": "/home/user/NixShield/data/nixshield.sqlite" } } }` (database path illustrative).
+- **Success (200):** `{ "success": true, "data": { "settings": { "bindHost": "127.0.0.1", "port": 4780, "corsOrigin": "http://127.0.0.1:5173", "auditModules": ["ssh", "firewall", "users", "permissions"], "rateLimitMax": 180, "maxScanFiles": 5000, "scanTimeoutMs": 20000, "commandTimeoutMs": 8000, "readOnly": true, "database": "/home/user/NixShield/data/nixshield.sqlite" } } }` (database path illustrative).
 - **Errors:** global rules only. This endpoint is read-only; there is no settings write API.
 - **Frontend:** Settings page.
 - **Source:** `apiController.js` → `settings()`; values from `config/index.js`.
@@ -469,7 +529,7 @@ curl -sS -X DELETE "$BASE/history/$SCAN_ID"
 curl -sS "$BASE/settings"
 ```
 
-### 6.17 `GET /api/findings`
+### 6.21 `GET /api/findings`
 
 - **Purpose:** search and paginate findings across all scans.
 - **Inputs (query, all optional):** `scanId` UUID; `module` one of `ssh`, `firewall`, `users`, `permissions`; `severity` one of `CRITICAL`, `HIGH`, `MEDIUM`, `LOW`, `INFORMATIONAL`; `status` one of `open`, `acknowledged`, `accepted`, `resolved`, `false_positive`; `q` text search up to 200 characters (title, affected resource, description; `%`, `_`, and `\` are escaped); `limit` 1–200 (default 50); `offset` 0–100000 (default 0). Unknown keys are rejected.
@@ -483,7 +543,7 @@ curl -sS "$BASE/findings?severity=HIGH&status=open&limit=10"
 curl -sS "$BASE/findings?scanId=$SCAN_ID&q=PasswordAuthentication"
 ```
 
-### 6.18 `GET /api/findings/:id`
+### 6.22 `GET /api/findings/:id`
 
 - **Purpose:** fetch one finding by UUID.
 - **Inputs:** path param `id` (UUID).
@@ -496,10 +556,10 @@ curl -sS "$BASE/findings?scanId=$SCAN_ID&q=PasswordAuthentication"
 curl -sS "$BASE/findings/$FINDING_ID"
 ```
 
-### 6.19 `PATCH /api/findings/:id/status`
+### 6.23 `PATCH /api/findings/:id/status`
 
 - **Purpose:** set a finding's workflow status and immediately recompute that scan's score and summary counts.
-- **Inputs:** path param `id` (UUID) and JSON body `{ "status": "..." }` with exactly one allowed key and one of the five statuses from 6.17.
+- **Inputs:** path param `id` (UUID) and JSON body `{ "status": "..." }` with exactly one allowed key and one of the five statuses from 6.21.
 - **Success (200):** `{ "success": true, "data": { "finding": { "id": "...", "status": "acknowledged" }, "scan": { "id": "...", "score": 96, "summary": { ... } } } }` (score illustrative). `resolved` and `false_positive` stop deducting from the finding score; other statuses keep the original deduction.
 - **Errors:** 400 `VALIDATION` for an invalid status, unknown body key, or bad UUID; 404 `NOT_FOUND` for unknown finding id.
 - **Frontend:** Findings page and SSH page status menus.
@@ -510,7 +570,7 @@ curl -sS -X PATCH -H 'Content-Type: application/json' \
   -d '{"status":"acknowledged"}' "$BASE/findings/$FINDING_ID/status"
 ```
 
-### 6.20 `GET /api/reports/:id/json`
+### 6.24 `GET /api/reports/:id/json`
 
 - **Purpose:** raw JSON report for one scan. No success envelope.
 - **Inputs:** path param `id` (UUID).
@@ -523,7 +583,7 @@ curl -sS -X PATCH -H 'Content-Type: application/json' \
 curl -sS "$BASE/reports/$SCAN_ID/json"
 ```
 
-### 6.21 `GET /api/reports/:id/html`
+### 6.25 `GET /api/reports/:id/html`
 
 - **Purpose:** self-contained HTML report (inline styles, no external assets).
 - **Inputs:** path param `id` (UUID).
@@ -536,7 +596,7 @@ curl -sS "$BASE/reports/$SCAN_ID/json"
 curl -sS "$BASE/reports/$SCAN_ID/html" -o nixshield-report.html
 ```
 
-### 6.22 `GET /api/reports/:id/csv`
+### 6.26 `GET /api/reports/:id/csv`
 
 - **Purpose:** findings spreadsheet with 12 fixed columns.
 - **Inputs:** path param `id` (UUID).
@@ -549,7 +609,7 @@ curl -sS "$BASE/reports/$SCAN_ID/html" -o nixshield-report.html
 curl -sS "$BASE/reports/$SCAN_ID/csv" -o nixshield-findings.csv
 ```
 
-### 6.23 `GET /api/reports/:id/pdf`
+### 6.27 `GET /api/reports/:id/pdf`
 
 - **Purpose:** printable PDF built in memory with `pdfkit`.
 - **Inputs:** path param `id` (UUID).
