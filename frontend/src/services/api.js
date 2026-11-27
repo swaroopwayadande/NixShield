@@ -87,20 +87,3 @@ export async function updateFindingStatus(id, status) {
   const response = await client.patch(`/findings/${id}/status`, { status });
   return response.data.data;
 }
-
-export async function loadSshDashboard() {
-  const [system, modules, scanBody] = await Promise.all([
-    getSystemInfo(),
-    getModules(),
-    listScans(1, 0),
-  ]);
-  const module = modules.find((item) => item.id === 'ssh');
-  if (!module) throw new Error('The SSH module is not registered on the API.');
-  const scan = scanBody.scans[0] ?? null;
-  let findings = [];
-  if (scan) {
-    const body = await listFindings({ module: 'ssh', scanId: scan.id, limit: 100, offset: 0 });
-    findings = body.findings;
-  }
-  return { system, module, scan, findings };
-}
