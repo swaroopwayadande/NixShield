@@ -51,8 +51,9 @@ defaults to `ssh,firewall`; the user and permission engines remain in the tree
 but are not run or exposed. This prevents a Phase 1 dashboard from presenting
 out-of-scope modules as finished product surface.
 
-The dashboard also marks Findings, History, Reports, and Settings as upcoming
-instead of linking to empty screens.
+All seven dashboard pages (Overview, SSH, Firewall, Findings, History, Reports,
+and Settings) are enabled. The sidebar component still contains a dormant
+`upcoming` branch, but no navigation item currently uses it.
 
 ## SSH evidence model
 
@@ -65,8 +66,9 @@ The SSH scanner:
    default connection, not every match branch.
 4. Prefers `sshd -T` for effective values and falls back to parsed file values
    and documented OpenSSH defaults.
-5. Uses `sshd -t` for configuration validation and `ssh -Q` for algorithm
-   inspection where available.
+5. Uses `sshd -t` for configuration validation. The currently shipped checks
+   inspect algorithm lists from `sshd -T` or the parsed configuration file;
+   `ssh -Q` is not in the command allow-list and is not executed.
 6. Checks service state with `systemctl` and config mode/ownership with
    `lstat`.
 7. Emits failures with evidence, risk, remediation, and a reference.

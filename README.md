@@ -8,6 +8,10 @@ reports — but it never changes the host.
 > **Read-only by construction:** the command runner invokes a small allow-list of executables
 > with fixed argument arrays. There is no remediation path, no shell interpolation, and no
 > code that edits SSH config, service state, firewall rules, or file permissions.
+>
+> **Beginner? Start here:** [Complete Project Documentation](docs/PROJECT_DOCUMENTATION/INDEX.md)
+> — a full, source-verified guide explaining the project, Linux concepts, every audit check,
+> the API, database, scoring, reports, installation, testing, and troubleshooting.
 
 ---
 

@@ -43,7 +43,7 @@ reported as unavailable, not as a passed check.
 ## 3. Install the application
 
 ```bash
-cd ~/nixshield
+cd ~/NixShield
 npm install
 npm test
 ```
