@@ -59,3 +59,14 @@ export const updateStatusSchema = z.object({
   params: idParams,
   query: z.object({}).strict(),
 });
+
+export const compareHistorySchema = z.object({
+  body: z.object({}).strict(),
+  params: z.object({}).strict(),
+  query: z
+    .object({
+      left: z.string().uuid(),
+      right: z.string().uuid(),
+    })
+    .strict(),
+});

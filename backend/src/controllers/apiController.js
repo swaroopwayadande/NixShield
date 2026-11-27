@@ -2,7 +2,7 @@ import { MODULES } from '../constants.js';
 import { AppError } from '../utils/errors.js';
 import { sendSuccess } from '../utils/response.js';
 import { countSeverities, scoreFindings } from '../utils/scoring.js';
-import { getFinding, queryFindings, updateFindingStatus } from '../services/scanService.js';
+import { getFinding, compareFindings, queryFindings, updateFindingStatus } from '../services/scanService.js';
 import { getDetailedSystemInfo } from '../services/systemService.js';
 import { buildReport, renderReportHtml, renderReportPdf } from '../services/reportService.js';
 
@@ -20,7 +20,7 @@ function moduleDefinition(moduleId) {
   return module;
 }
 
-export function createApiController({ db, scans }) {
+export function createApiController({ db, scans, config = {} }) {
   return {
     health(req, res) {
       sendSuccess(res, {
@@ -87,6 +87,8 @@ export function createApiController({ db, scans }) {
         sendSuccess(res, {
           module: 'OVERVIEW',
           score: latest?.score ?? null,
+          checkScore: latestScan?.summary?.checkScore ?? null,
+          checkCounts: latestScan?.summary?.checkCounts ?? null,
           lastAudit: latest,
           totals: {
             findings: findings.length,
@@ -174,6 +176,61 @@ export function createApiController({ db, scans }) {
         total: scans.countScans(),
         limit,
         offset,
+      });
+    },
+
+    history(req, res) {
+      const { limit, offset } = req.valid.query;
+      sendSuccess(res, {
+        scans: scans.listScans(limit, offset),
+        total: scans.countScans(),
+        limit,
+        offset,
+      });
+    },
+
+    deleteHistory(req, res, next) {
+      const id = req.valid.params.id;
+      const existing = db.prepare(`SELECT id FROM scans WHERE id = ?`).get(id);
+      if (!existing) {
+        next(new AppError(404, 'Audit not found.', 'NOT_FOUND'));
+        return;
+      }
+      db.prepare(`DELETE FROM scans WHERE id = ?`).run(id);
+      sendSuccess(res, { deleted: id });
+    },
+
+    compareHistory(req, res, next) {
+      const { left: leftId, right: rightId } = req.valid.query;
+      const left = scans.getScan(leftId);
+      const right = scans.getScan(rightId);
+      if (!left || !right) {
+        next(new AppError(404, 'One or both audits were not found.', 'NOT_FOUND'));
+        return;
+      }
+      const leftFindings = phaseFindings(left, scans.moduleIds);
+      const rightFindings = phaseFindings(right, scans.moduleIds);
+      sendSuccess(res, {
+        left,
+        right,
+        comparison: compareFindings(leftFindings, rightFindings, right.id),
+      });
+    },
+
+    settings(req, res) {
+      sendSuccess(res, {
+        settings: {
+          bindHost: config.host || '127.0.0.1',
+          port: config.port || 4780,
+          corsOrigin: config.corsOrigin || 'http://127.0.0.1:5173',
+          auditModules: scans.moduleIds,
+          rateLimitMax: config.rateLimitMax || 180,
+          maxScanFiles: config.maxScanFiles || null,
+          scanTimeoutMs: config.scanTimeoutMs || null,
+          commandTimeoutMs: config.commandTimeoutMs || null,
+          readOnly: true,
+          database: config.dbPath || null,
+        },
       });
     },
 

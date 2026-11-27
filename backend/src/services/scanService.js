@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { DEFAULT_AUDIT_MODULES } from '../constants.js';
 import { mapCheck, mapFinding, mapScan } from '../database/db.js';
 import { AppError } from '../utils/errors.js';
-import { summarizeChecks } from '../utils/checks.js';
+import { summarizeChecks, scoreChecks } from '../utils/checks.js';
 import { finalizeFindings, summarizeFinding } from '../utils/findings.js';
 import { countSeverities, scoreFindings } from '../utils/scoring.js';
 import { getSystemInfo } from './systemService.js';
@@ -193,10 +193,14 @@ export function createScanService({ db, scanners, logger, moduleIds = DEFAULT_AU
       const stored = listFindings(id);
       const storedChecks = listChecks(id);
       const comparison = compareFindings(stored, previousFindings, previous?.id || null);
+      const checkScoring = scoreChecks(storedChecks);
       const summary = {
         counts: countSeverities(stored),
         scoredCounts: countSeverities(stored.filter((item) => item.status !== 'resolved' && item.status !== 'false_positive')),
         checks: summarizeChecks(storedChecks),
+        checkScore: checkScoring.score,
+        checkCounts: checkScoring.counts,
+        checkWeights: checkScoring.weights,
         modules: Object.fromEntries(
           moduleResults.map((result) => [
             result.moduleId,
@@ -287,6 +291,10 @@ export function createScanService({ db, scanners, logger, moduleIds = DEFAULT_AU
     summary.scoredCounts = countSeverities(
       findings.filter((item) => item.status !== 'resolved' && item.status !== 'false_positive'),
     );
+    summary.checks = summarizeChecks(listChecks(scanId));
+    const scored = scoreChecks(listChecks(scanId));
+    summary.checkScore = scored.score;
+    summary.checkCounts = scored.counts;
     db.prepare(`UPDATE scans SET score = ?, summary_json = ? WHERE id = ?`).run(score, JSON.stringify(summary), scanId);
   }
 

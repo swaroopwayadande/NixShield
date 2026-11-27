@@ -42,6 +42,24 @@ export async function listFindings(params = {}) {
   return getData('/findings', { params });
 }
 
+export async function getHistory(limit = 50, offset = 0) {
+  return getData('/history', { params: { limit, offset } });
+}
+
+export async function compareHistory(left, right) {
+  return getData('/history/compare', { params: { left, right } });
+}
+
+export async function deleteHistory(id) {
+  const response = await client.delete(`/history/${id}`);
+  return response.data.data;
+}
+
+export async function getSettings() {
+  const data = await getData('/settings');
+  return data.settings;
+}
+
 export async function runScan() {
   const response = await client.post('/scans', {});
   return response.data.data.scan;

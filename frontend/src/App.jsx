@@ -1,8 +1,11 @@
 import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import { AppShell } from './layouts/AppShell';
+import { FindingsPage } from './pages/FindingsPage';
 import { FirewallPage } from './pages/FirewallPage';
+import { HistoryPage } from './pages/HistoryPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { OverviewPage } from './pages/OverviewPage';
+import { SettingsPage } from './pages/SettingsPage';
 import { SshPage } from './pages/SshPage';
 
 export default function App() {
@@ -13,6 +16,9 @@ export default function App() {
           <Route index element={<OverviewPage />} />
           <Route path="ssh" element={<SshPage />} />
           <Route path="firewall" element={<FirewallPage />} />
+          <Route path="findings" element={<FindingsPage />} />
+          <Route path="history" element={<HistoryPage />} />
+          <Route path="settings" element={<SettingsPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Route>
       </Routes>

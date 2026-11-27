@@ -226,5 +226,34 @@ describe('HTTP API', () => {
     expect(rerun.status).toBe(201);
     expect(rerun.body.data.checks).toHaveLength(1);
     expect(rerun.body.data.scan.id).not.toBe(scanId);
+    expect(rerun.body.data.scan.summary.checkScore).toBeGreaterThanOrEqual(0);
+  });
+
+  it('exposes history comparison, settings, and safe audit deletion', async () => {
+    const history = await request(app).get('/api/history?limit=10&offset=0');
+    expect(history.status).toBe(200);
+    expect(history.body.data.total).toBeGreaterThan(1);
+
+    const settings = await request(app).get('/api/settings');
+    expect(settings.status).toBe(200);
+    expect(settings.body.data.settings.auditModules).toEqual(['ssh', 'firewall']);
+    expect(settings.body.data.settings.readOnly).toBe(true);
+
+    const ids = db.prepare('SELECT id FROM scans ORDER BY started_at DESC LIMIT 2').all().map((row) => row.id);
+    const compared = await request(app).get(`/api/history/compare?left=${ids[0]}&right=${ids[1]}`);
+    expect(compared.status).toBe(200);
+    expect(compared.body.data.comparison.previousScanId).toBe(ids[1]);
+    expect(compared.body.data.left.id).toBe(ids[0]);
+
+    const badCompare = await request(app).get('/api/history/compare?left=not-a-uuid&right=' + ids[1]);
+    expect(badCompare.status).toBe(400);
+
+    const deleted = await request(app).delete(`/api/history/${ids[0]}`);
+    expect(deleted.status).toBe(200);
+    expect(deleted.body.data.deleted).toBe(ids[0]);
+    const missing = await request(app).get(`/api/scans/${ids[0]}`);
+    expect(missing.status).toBe(404);
+    const remaining = db.prepare('SELECT COUNT(*) AS count FROM findings WHERE scan_id = ?').get(ids[0]);
+    expect(remaining.count).toBe(0);
   });
 });

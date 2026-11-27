@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { createApiController } from '../controllers/apiController.js';
 import { validate } from '../middleware/validate.js';
 import {
+  compareHistorySchema,
   findingIdSchema,
   listFindingsSchema,
   listScansSchema,
@@ -10,8 +11,8 @@ import {
   updateStatusSchema,
 } from './schemas.js';
 
-export function createApiRouter({ db, scans }) {
-  const api = createApiController({ db, scans });
+export function createApiRouter({ db, scans, config }) {
+  const api = createApiController({ db, scans, config });
   const router = Router();
 
   router.get('/health', validate(noInputSchema), api.health);
@@ -26,6 +27,10 @@ export function createApiRouter({ db, scans }) {
   router.post('/scans', validate(noInputSchema), api.createScan);
   router.get('/scans', validate(listScansSchema), api.listScans);
   router.get('/scans/:id', validate(scanIdSchema), api.getScan);
+  router.get('/history', validate(listScansSchema), api.history);
+  router.get('/history/compare', validate(compareHistorySchema), api.compareHistory);
+  router.delete('/history/:id', validate(scanIdSchema), api.deleteHistory);
+  router.get('/settings', validate(noInputSchema), api.settings);
   router.get('/findings', validate(listFindingsSchema), api.listFindings);
   router.get('/findings/:id', validate(findingIdSchema), api.getOneFinding);
   router.patch('/findings/:id/status', validate(updateStatusSchema), api.patchStatus);

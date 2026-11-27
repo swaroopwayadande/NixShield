@@ -45,7 +45,7 @@ export function createApp({ config, db, scans, logger }) {
     }
     res.setHeader('Access-Control-Allow-Origin', origin);
     res.setHeader('Vary', 'Origin');
-    res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PATCH,OPTIONS');
+    res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PATCH,DELETE,OPTIONS');
     res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
     if (req.method === 'OPTIONS') {
       res.sendStatus(204);
@@ -65,7 +65,7 @@ export function createApp({ config, db, scans, logger }) {
       message: { success: false, error: { message: 'Too many requests.', code: 'RATE_LIMIT' } },
     }),
   );
-  app.use('/api', createApiRouter({ db, scans }));
+  app.use('/api', createApiRouter({ db, scans, config }));
   app.use('/api', notFound);
 
   const dist = path.join(config.projectRoot, 'frontend', 'dist');

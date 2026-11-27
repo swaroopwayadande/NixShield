@@ -128,6 +128,12 @@ export function OverviewPage() {
                 value={totals.checksObserved ?? 0}
                 detail={`${totals.findings ?? 0} stored findings`}
               />
+              <StatCard
+                label="Check-based score"
+                value={data.checkScore ?? '—'}
+                tone="success"
+                detail="Deductions from FAIL and WARNING checks"
+              />
             </div>
           </div>
 
@@ -172,6 +178,12 @@ export function OverviewPage() {
                 ))}
               </ul>
               <p className="mt-3 text-xs leading-5 text-slate-400">{data.scoring.formula}</p>
+              {data.checkCounts ? (
+                <p className="mt-2 text-xs leading-5 text-cyan-200/80">
+                  Check-based score: {data.checkScore} from {data.checkCounts.total} recorded checks.
+                  ERROR, SKIPPED, and NOT_APPLICABLE checks are not counted as failures.
+                </p>
+              ) : null}
               <p className="mt-2 text-xs leading-5 text-amber-300/80">{data.scoring.note}</p>
             </section>
           </div>

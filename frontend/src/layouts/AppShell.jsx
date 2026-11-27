@@ -15,10 +15,10 @@ const NAV = [
   { to: '/', label: 'Overview', icon: LayoutDashboard, end: true },
   { to: '/ssh', label: 'SSH Security', icon: TerminalSquare },
   { to: '/firewall', label: 'Firewall Security', icon: Flame },
-  { label: 'Findings', icon: ListChecks, upcoming: 'Phase 4' },
-  { label: 'Audit History', icon: History, upcoming: 'Phase 4' },
+  { to: '/findings', label: 'Findings', icon: ListChecks },
+  { to: '/history', label: 'Audit History', icon: History },
   { label: 'Reports', icon: FileText, upcoming: 'Phase 5' },
-  { label: 'Settings', icon: Settings, upcoming: 'Phase 4' },
+  { to: '/settings', label: 'Settings', icon: Settings },
 ];
 
 export function AppShell() {

@@ -98,6 +98,19 @@ readability, and wildcard versus loopback listeners from `ss -tulpen`. The
 dedicated Firewall page reads `GET /api/audit/firewall`. Unreadable policy is
 stored as `ERROR`, never as a pass.
 
+## Phase 4 review layer
+
+The Findings page filters stored evidence by severity, status, module, and text.
+The Audit History page lists completed scans, compares two scans by finding
+fingerprint through `GET /api/history/compare`, and deletes only local records
+through `DELETE /api/history/:id`. The Settings page is read-only and reflects
+the running configuration from `GET /api/settings`.
+
+Two scores are stored separately: the legacy finding score and a check-based
+score derived only from `FAIL` and `WARNING` checks. `ERROR`, `SKIPPED`, and
+`NOT_APPLICABLE` checks are excluded from check deductions. This keeps the
+legacy score and reports stable while making check-based scoring transparent.
+
 ## Scoring
 
 - Base score: 100.

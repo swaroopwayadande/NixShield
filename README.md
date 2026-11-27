@@ -17,7 +17,8 @@ timeouts, output limits, and loopback-only binding.
 | SSH check-result engine (PASS/FAIL/WARNING/ERROR/SKIPPED/NOT_APPLICABLE) | Complete |
 | SSH page with stable check IDs and evidence | Complete |
 | Firewall check-result engine and network-exposure page | Complete |
-| Findings workflow and SQLite history | Working from earlier phases |
+| Findings workspace, history compare/delete, settings | Complete |
+| Check-based scoring alongside finding score | Complete |
 | JSON / HTML / PDF reports | Working; CSV and report UI arrive in Phase 5 |
 | User and file-permission engines | Code retained but disabled by `AUDIT_MODULES` |
 
@@ -131,6 +132,10 @@ Errors use:
 | GET | `/api/findings` | Filter findings by scan, module, severity, status, text |
 | GET | `/api/findings/:id` | Finding detail |
 | PATCH | `/api/findings/:id/status` | Update workflow status and rescore |
+| GET | `/api/history` | Audit history list |
+| GET | `/api/history/compare?left=&right=` | Compare two audits by finding fingerprint |
+| DELETE | `/api/history/:id` | Delete one stored audit record |
+| GET | `/api/settings` | Read-only running configuration |
 | GET | `/api/reports/:id/json` | JSON report |
 | GET | `/api/reports/:id/html` | HTML report |
 | GET | `/api/reports/:id/pdf` | PDF report |
