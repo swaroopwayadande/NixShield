@@ -123,6 +123,14 @@ legacy score and reports stable while making check-based scoring transparent.
 
 The dashboard shows the formula and the current per-severity deduction.
 
+## Phase 5 reporting
+
+`buildReport` includes findings, checks, counts, comparison, module summaries,
+and host facts. JSON returns the document; HTML and PDF are rendered from the
+same report; CSV exports findings with quoted cells and a leading apostrophe on
+values that could be interpreted as spreadsheet formulas. The Reports page
+lists completed audits and links to all four formats. It never triggers a scan.
+
 ## Database
 
 SQLite in WAL mode stores:

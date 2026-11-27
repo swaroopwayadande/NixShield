@@ -19,7 +19,7 @@ timeouts, output limits, and loopback-only binding.
 | Firewall check-result engine and network-exposure page | Complete |
 | Findings workspace, history compare/delete, settings | Complete |
 | Check-based scoring alongside finding score | Complete |
-| JSON / HTML / PDF reports | Working; CSV and report UI arrive in Phase 5 |
+| JSON / CSV / HTML / PDF reports and report UI | Complete |
 | User and file-permission engines | Code retained but disabled by `AUDIT_MODULES` |
 
 Only `ssh` and `firewall` are scheduled by default. The user and permission
@@ -139,6 +139,7 @@ Errors use:
 | GET | `/api/reports/:id/json` | JSON report |
 | GET | `/api/reports/:id/html` | HTML report |
 | GET | `/api/reports/:id/pdf` | PDF report |
+| GET | `/api/reports/:id/csv` | Findings CSV with formula-injection escaping |
 
 `/api/history*` and CSV export arrive with Phases 4–5. The SSH engine stores 14
 checks (`SSH-001`–`SSH-014`) and the firewall engine stores 8 checks
@@ -159,9 +160,9 @@ Automated tests use fixtures. Production audits always inspect the actual host.
 
 1. **Phase 1:** dashboard shell, system information, overview, verification.
 2. **Phase 2:** SSH check-result engine (PASS/FAIL/WARNING/ERROR/SKIPPED),
-   stable IDs, full SSH page.
-3. **Phase 3:** firewall check-result engine and network-exposure page.
+   stable IDs, full SSH page. ✅ Complete.
+3. **Phase 3:** firewall check-result engine and network-exposure page. ✅ Complete.
 4. **Phase 4:** findings integration, scoring transparency, history compare and
-   delete.
-5. **Phase 5:** JSON/CSV/PDF exports and report UI.
+   delete. ✅ Complete.
+5. **Phase 5:** JSON/CSV/PDF exports and report UI. ✅ Complete.
 6. **Phase 6:** scenario testing, documentation, publication.

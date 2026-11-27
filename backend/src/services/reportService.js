@@ -28,7 +28,50 @@ export function buildReport(scan) {
     comparison: scan.comparison,
     modules: scan.summary?.modules || {},
     findings: scan.findings || [],
+    checks: scan.checks || [],
   };
+}
+
+function csvCell(value) {
+  let text = value === null || value === undefined ? '' : String(value);
+  if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`;
+  return `"${text.replaceAll('"', '""')}"`;
+}
+
+export function renderReportCsv(report) {
+  const header = [
+    'id',
+    'scanId',
+    'module',
+    'severity',
+    'status',
+    'title',
+    'affectedResource',
+    'risk',
+    'remediation',
+    'reference',
+    'detectedAt',
+    'evidence',
+  ];
+  const rows = (report.findings || []).map((finding) =>
+    [
+      finding.id,
+      finding.scanId,
+      finding.module,
+      finding.severity,
+      finding.status,
+      finding.title,
+      finding.affectedResource,
+      finding.risk,
+      finding.remediation,
+      finding.reference,
+      finding.detectedAt,
+      JSON.stringify(finding.evidence || {}),
+    ]
+      .map(csvCell)
+      .join(','),
+  );
+  return [header.map(csvCell).join(','), ...rows].join('\r\n') + '\r\n';
 }
 
 export function renderReportHtml(report) {

@@ -17,7 +17,7 @@ const NAV = [
   { to: '/firewall', label: 'Firewall Security', icon: Flame },
   { to: '/findings', label: 'Findings', icon: ListChecks },
   { to: '/history', label: 'Audit History', icon: History },
-  { label: 'Reports', icon: FileText, upcoming: 'Phase 5' },
+  { to: '/reports', label: 'Reports', icon: FileText },
   { to: '/settings', label: 'Settings', icon: Settings },
 ];
 

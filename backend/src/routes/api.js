@@ -36,6 +36,7 @@ export function createApiRouter({ db, scans, config }) {
   router.patch('/findings/:id/status', validate(updateStatusSchema), api.patchStatus);
   router.get('/reports/:id/json', validate(scanIdSchema), api.report('json'));
   router.get('/reports/:id/html', validate(scanIdSchema), api.report('html'));
+  router.get('/reports/:id/csv', validate(scanIdSchema), api.report('csv'));
   router.get('/reports/:id/pdf', validate(scanIdSchema), api.report('pdf'));
 
   return router;

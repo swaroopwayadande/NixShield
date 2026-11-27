@@ -196,6 +196,12 @@ describe('HTTP API', () => {
     expect(html.text).toContain('&lt;script&gt;');
     expect(html.text).not.toContain('<script>');
 
+    const csv = await request(app).get(`/api/reports/${scanId}/csv`);
+    expect(csv.status).toBe(200);
+    expect(csv.headers['content-type']).toMatch(/csv/);
+    expect(csv.text).toContain('"severity"');
+    expect(csv.text).toContain('Root <script> login');
+
     const pdf = await request(app).get(`/api/reports/${scanId}/pdf`).buffer(true);
     expect(pdf.status).toBe(200);
     expect(pdf.headers['content-type']).toMatch(/pdf/);

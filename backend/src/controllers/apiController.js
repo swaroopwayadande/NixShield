@@ -4,7 +4,7 @@ import { sendSuccess } from '../utils/response.js';
 import { countSeverities, scoreFindings } from '../utils/scoring.js';
 import { getFinding, compareFindings, queryFindings, updateFindingStatus } from '../services/scanService.js';
 import { getDetailedSystemInfo } from '../services/systemService.js';
-import { buildReport, renderReportHtml, renderReportPdf } from '../services/reportService.js';
+import { buildReport, renderReportCsv, renderReportHtml, renderReportPdf } from '../services/reportService.js';
 
 function latestCompleted(scans) {
   return scans.listScans(25, 0).find((scan) => scan.status === 'completed') || null;
@@ -287,6 +287,13 @@ export function createApiController({ db, scans, config = {} }) {
           }
           if (format === 'html') {
             res.type('html').send(renderReportHtml(report));
+            return;
+          }
+          if (format === 'csv') {
+            res
+              .type('text/csv')
+              .setHeader('Content-Disposition', `attachment; filename="lsa-${scan.id}.csv"`)
+              .send(renderReportCsv(report));
             return;
           }
           const pdf = await renderReportPdf(report);
