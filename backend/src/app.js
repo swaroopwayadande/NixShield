@@ -1,0 +1,63 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import express from 'express';
+import helmet from 'helmet';
+import rateLimit from 'express-rate-limit';
+import { errorHandler, notFound } from './middleware/errorHandler.js';
+import { requireLocalhost } from './middleware/localhost.js';
+import { requestLog } from './middleware/requestLog.js';
+import { createApiRouter } from './routes/api.js';
+
+export function createApp({ config, db, scans, logger }) {
+  const app = express();
+  app.disable('x-powered-by');
+  app.use(
+    helmet({
+      contentSecurityPolicy: {
+        directives: {
+          defaultSrc: ["'self'"],
+          scriptSrc: ["'self'"],
+          styleSrc: ["'self'", "'unsafe-inline'"],
+          imgSrc: ["'self'", 'data:'],
+          fontSrc: ["'self'"],
+          connectSrc: ["'self'"],
+          objectSrc: ["'none'"],
+          frameAncestors: ["'none'"],
+          baseUri: ["'self'"],
+        },
+      },
+      crossOriginEmbedderPolicy: false,
+    }),
+  );
+  app.use(express.json({ limit: '32kb' }));
+  app.use(requireLocalhost);
+  app.use(requestLog(logger));
+  app.use(
+    '/api',
+    rateLimit({
+      windowMs: 60_000,
+      limit: config.rateLimitMax,
+      standardHeaders: true,
+      legacyHeaders: false,
+      message: { error: { message: 'Too many requests.', code: 'RATE_LIMIT' } },
+    }),
+  );
+  app.use('/api', createApiRouter({ db, scans }));
+  app.use('/api', notFound);
+
+  const dist = path.join(config.projectRoot, 'frontend', 'dist');
+  if (fs.existsSync(path.join(dist, 'index.html'))) {
+    app.use(express.static(dist, { index: false, dotfiles: 'deny' }));
+    app.use((req, res, next) => {
+      if (req.method !== 'GET' || req.path.startsWith('/api')) {
+        next();
+        return;
+      }
+      res.sendFile(path.join(dist, 'index.html'));
+    });
+  }
+
+  app.use(notFound);
+  app.use(errorHandler(logger));
+  return app;
+}

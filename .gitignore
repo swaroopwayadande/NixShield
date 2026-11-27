@@ -1,0 +1,14 @@
+node_modules/
+dist/
+coverage/
+data/*.sqlite
+data/*.sqlite-*
+data/*.sqlite-journal
+reports/*.html
+reports/*.json
+reports/*.pdf
+.env
+*.log
+.DS_Store
+frontend/dist/
+backend/coverage/

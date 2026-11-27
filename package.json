@@ -1,0 +1,22 @@
+{
+  "name": "linux-security-auditor",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Read-only Linux defensive security auditor for SSH, firewall, accounts, and file permissions.",
+  "engines": {
+    "node": ">=20"
+  },
+  "workspaces": [
+    "backend",
+    "frontend"
+  ],
+  "scripts": {
+    "dev": "node scripts/dev.js",
+    "start": "npm run start -w backend",
+    "build": "npm run build -w frontend",
+    "test": "npm run test -w backend && npm run test -w frontend",
+    "scan": "npm run scan -w backend"
+  },
+  "license": "MIT"
+}
