@@ -3,6 +3,7 @@ const STYLES = {
   HIGH: 'border-orange-700 bg-orange-950 text-orange-100',
   MEDIUM: 'border-amber-700 bg-amber-950 text-amber-100',
   LOW: 'border-sky-800 bg-sky-950 text-sky-100',
+  INFO: 'border-slate-600 bg-slate-800 text-slate-100',
   INFORMATIONAL: 'border-slate-600 bg-slate-800 text-slate-100',
 };
 

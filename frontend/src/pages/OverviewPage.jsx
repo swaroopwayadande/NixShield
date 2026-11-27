@@ -100,8 +100,34 @@ export function OverviewPage() {
               <StatCard label="High" value={totals.HIGH ?? 0} tone="high" detail="Urgent remediation" />
               <StatCard label="Medium" value={totals.MEDIUM ?? 0} tone="medium" detail="Planned remediation" />
               <StatCard label="Low" value={totals.LOW ?? 0} tone="low" detail="Hardening opportunities" />
-              <StatCard label="Total findings" value={totals.findings ?? 0} detail="Deduplicated findings" />
-              <StatCard label="Observed checks" value={totals.checksObserved ?? 0} detail="Checks with recorded evidence" />
+              <StatCard
+                label="Passed checks"
+                value={totals.passed ?? 0}
+                tone="success"
+                detail="Controls that met the baseline"
+              />
+              <StatCard
+                label="Failed checks"
+                value={totals.failed ?? 0}
+                tone="critical"
+                detail="Confirmed control failures"
+              />
+              <StatCard
+                label="Warnings"
+                value={totals.warnings ?? 0}
+                tone="medium"
+                detail="Weaker configurations and review items"
+              />
+              <StatCard
+                label="Checks not assessed"
+                value={(totals.errors ?? 0) + (totals.skipped ?? 0) + (totals.notApplicable ?? 0)}
+                detail={`${totals.errors ?? 0} errors · ${totals.skipped ?? 0} skipped · ${totals.notApplicable ?? 0} N/A`}
+              />
+              <StatCard
+                label="Total checks"
+                value={totals.checksObserved ?? 0}
+                detail={`${totals.findings ?? 0} stored findings`}
+              />
             </div>
           </div>
 

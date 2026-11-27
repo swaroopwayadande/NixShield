@@ -40,11 +40,29 @@ CREATE TABLE IF NOT EXISTS findings (
   UNIQUE (scan_id, fingerprint)
 );
 
+CREATE TABLE IF NOT EXISTS checks (
+  id TEXT PRIMARY KEY,
+  scan_id TEXT NOT NULL REFERENCES scans(id) ON DELETE CASCADE,
+  check_key TEXT NOT NULL,
+  module TEXT NOT NULL,
+  title TEXT NOT NULL,
+  severity TEXT NOT NULL,
+  status TEXT NOT NULL,
+  description TEXT NOT NULL,
+  evidence TEXT NOT NULL,
+  impact TEXT NOT NULL,
+  remediation TEXT NOT NULL,
+  reference TEXT,
+  UNIQUE (scan_id, check_key)
+);
+
 CREATE TABLE IF NOT EXISTS application_settings (
   key TEXT PRIMARY KEY,
   value TEXT NOT NULL
 );
 
+CREATE INDEX IF NOT EXISTS idx_checks_scan ON checks(scan_id);
+CREATE INDEX IF NOT EXISTS idx_checks_module ON checks(module);
 CREATE INDEX IF NOT EXISTS idx_findings_scan ON findings(scan_id);
 CREATE INDEX IF NOT EXISTS idx_findings_severity ON findings(severity);
 CREATE INDEX IF NOT EXISTS idx_findings_module ON findings(module);
@@ -111,7 +129,25 @@ export function mapFinding(row) {
   };
 }
 
-export function mapScan(row, findings) {
+export function mapCheck(row) {
+  if (!row) return null;
+  return {
+    id: row.id,
+    checkId: row.check_key,
+    scanId: row.scan_id,
+    module: row.module,
+    title: row.title,
+    severity: row.severity,
+    status: row.status,
+    description: row.description,
+    evidence: row.evidence,
+    impact: row.impact,
+    remediation: row.remediation,
+    reference: row.reference,
+  };
+}
+
+export function mapScan(row, findings, checks) {
   if (!row) return null;
   return {
     id: row.id,
@@ -124,5 +160,6 @@ export function mapScan(row, findings) {
     summary: JSON.parse(row.summary_json || '{}'),
     comparison: row.comparison_json ? JSON.parse(row.comparison_json) : null,
     ...(findings ? { findings } : {}),
+    ...(checks ? { checks } : {}),
   };
 }

@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { DEFAULT_AUDIT_MODULES } from '../constants.js';
-import { mapFinding, mapScan } from '../database/db.js';
+import { mapCheck, mapFinding, mapScan } from '../database/db.js';
 import { AppError } from '../utils/errors.js';
+import { summarizeChecks } from '../utils/checks.js';
 import { finalizeFindings, summarizeFinding } from '../utils/findings.js';
 import { countSeverities, scoreFindings } from '../utils/scoring.js';
 import { getSystemInfo } from './systemService.js';
@@ -42,6 +43,15 @@ export function createScanService({ db, scanners, logger, moduleIds = DEFAULT_AU
       @affected_resource, @risk, @remediation, @reference, @detected_at, @status
     )`,
   );
+  const insertCheck = db.prepare(
+    `INSERT INTO checks (
+      id, scan_id, check_key, module, title, severity, status, description,
+      evidence, impact, remediation, reference
+    ) VALUES (
+      @id, @scan_id, @check_key, @module, @title, @severity, @status, @description,
+      @evidence, @impact, @remediation, @reference
+    )`,
+  );
   const previousStatus = db.prepare(
     `SELECT status FROM findings WHERE fingerprint = ? ORDER BY detected_at DESC LIMIT 1`,
   );
@@ -60,8 +70,8 @@ export function createScanService({ db, scanners, logger, moduleIds = DEFAULT_AU
       .map(mapFinding);
   }
 
-  function persist(scanId, findings) {
-    const write = db.transaction((rows) => {
+  function persist(scanId, findings, checks) {
+    const write = db.transaction((rows, checkRows) => {
       for (const finding of rows) {
         insertFinding.run({
           id: finding.id,
@@ -80,8 +90,33 @@ export function createScanService({ db, scanners, logger, moduleIds = DEFAULT_AU
           status: finding.status,
         });
       }
+      for (const check of checkRows) {
+        insertCheck.run({
+          id: randomUUID(),
+          scan_id: scanId,
+          check_key: check.id,
+          module: check.module,
+          title: check.title,
+          severity: check.severity,
+          status: check.status,
+          description: check.description,
+          evidence: typeof check.evidence === 'string' ? check.evidence : JSON.stringify(check.evidence ?? ''),
+          impact: check.impact,
+          remediation: check.remediation,
+          reference: check.reference || null,
+        });
+      }
     });
-    write(findings);
+    write(findings, checks);
+  }
+
+  function listChecks(scanId, moduleId) {
+    const rows = moduleId
+      ? db
+          .prepare(`SELECT * FROM checks WHERE scan_id = ? AND module = ? ORDER BY check_key`)
+          .all(scanId, moduleId)
+      : db.prepare(`SELECT * FROM checks WHERE scan_id = ? ORDER BY check_key`).all(scanId);
+    return rows.map(mapCheck);
   }
 
   async function runModule(moduleId) {
@@ -93,6 +128,7 @@ export function createScanService({ db, scanners, logger, moduleIds = DEFAULT_AU
         status: result.status || 'completed',
         observations: result.observations || [],
         limitations: result.limitations || [],
+        checks: (result.checks || []).map((item) => ({ ...item, module: moduleId })),
         findings: (result.findings || []).map((item) => ({ ...item, module: moduleId })),
       };
     } catch (error) {
@@ -102,6 +138,7 @@ export function createScanService({ db, scanners, logger, moduleIds = DEFAULT_AU
         status: 'partial',
         observations: [],
         limitations: [error.message],
+        checks: [],
         findings: [
           {
             module: moduleId,
@@ -148,12 +185,14 @@ export function createScanService({ db, scanners, logger, moduleIds = DEFAULT_AU
         const prior = previousStatus.get(item.fingerprint);
         return { ...item, status: carriedStatus(prior?.status) };
       });
-      persist(id, normalized);
+      persist(id, normalized, moduleResults.flatMap((result) => result.checks));
       const stored = listFindings(id);
+      const storedChecks = listChecks(id);
       const comparison = compareFindings(stored, previousFindings, previous?.id || null);
       const summary = {
         counts: countSeverities(stored),
         scoredCounts: countSeverities(stored.filter((item) => item.status !== 'resolved' && item.status !== 'false_positive')),
+        checks: summarizeChecks(storedChecks),
         modules: Object.fromEntries(
           moduleResults.map((result) => [
             result.moduleId,
@@ -162,6 +201,7 @@ export function createScanService({ db, scanners, logger, moduleIds = DEFAULT_AU
               limitations: result.limitations,
               observations: result.observations,
               findingCount: stored.filter((item) => item.module === result.moduleId).length,
+              checks: summarizeChecks(storedChecks.filter((item) => item.module === result.moduleId)),
             },
           ]),
         ),
@@ -200,7 +240,25 @@ export function createScanService({ db, scanners, logger, moduleIds = DEFAULT_AU
   function getScan(id) {
     const row = db.prepare(`SELECT * FROM scans WHERE id = ?`).get(id);
     if (!row) return null;
-    return mapScan(row, listFindings(id));
+    return mapScan(row, listFindings(id), listChecks(id));
+  }
+
+  function getModuleAudit(moduleId) {
+    const row = db
+      .prepare(
+        `SELECT s.* FROM scans s
+         WHERE s.status = 'completed'
+           AND EXISTS (SELECT 1 FROM checks c WHERE c.scan_id = s.id AND c.module = ?)
+         ORDER BY s.started_at DESC LIMIT 1`,
+      )
+      .get(moduleId);
+    if (!row) return { scan: null, checks: [], summary: null };
+    const checks = listChecks(row.id, moduleId);
+    return {
+      scan: mapScan(row, listFindings(row.id).filter((item) => item.module === moduleId), checks),
+      checks,
+      summary: summarizeChecks(checks),
+    };
   }
 
   function listScans(limit, offset) {
@@ -229,9 +287,11 @@ export function createScanService({ db, scanners, logger, moduleIds = DEFAULT_AU
   return {
     runScan,
     getScan,
+    getModuleAudit,
     listScans,
     countScans,
     listFindings,
+    listChecks,
     rescore,
     moduleIds: activeModules,
     isLocked: () => locked,

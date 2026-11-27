@@ -12,11 +12,24 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lsa-api-'));
 const db = openDatabase(path.join(dir, 'lsa.sqlite'));
 const logger = createLogger();
 
-function moduleResult(findings) {
+function moduleResult(findings, checkId = 'CHK-001') {
   return async () => ({
     status: 'completed',
     observations: [{ check: 'fixture', result: 'ok', evidence: { source: 'test' } }],
     limitations: [],
+    checks: [
+      {
+        id: checkId,
+        title: 'Fixture check',
+        severity: 'LOW',
+        status: 'FAIL',
+        description: 'Fixture check failed.',
+        evidence: 'fixture=unsafe',
+        impact: 'Fixture impact.',
+        remediation: 'Fixture remediation.',
+        reference: 'https://example.test',
+      },
+    ],
     findings,
   });
 }
@@ -50,14 +63,17 @@ const scanners = {
       if (releaseScan === null) finish();
       else releaseScan = finish;
     }),
-  firewall: moduleResult([
-    finding({
-      module: 'firewall',
-      title: 'Active firewall implementation: nftables',
-      severity: 'INFORMATIONAL',
-      affectedResource: 'nftables',
-    }),
-  ]),
+  firewall: moduleResult(
+    [
+      finding({
+        module: 'firewall',
+        title: 'Active firewall implementation: nftables',
+        severity: 'INFORMATIONAL',
+        affectedResource: 'nftables',
+      }),
+    ],
+    'FW-001',
+  ),
   users: moduleResult([]),
   permissions: moduleResult([]),
 };
@@ -132,10 +148,13 @@ describe('HTTP API', () => {
 
   it('persists history, updates status, and renders json, html, and pdf reports', async () => {
     releaseScan = null;
-    scanners.ssh = moduleResult([
-      finding({ title: 'Root <script> login', severity: 'CRITICAL', affectedResource: 'PermitRootLogin' }),
-      finding({ title: 'SSH password authentication is enabled', severity: 'LOW', affectedResource: 'MaxAuthTries' }),
-    ]);
+    scanners.ssh = moduleResult(
+      [
+        finding({ title: 'Root <script> login', severity: 'CRITICAL', affectedResource: 'PermitRootLogin' }),
+        finding({ title: 'SSH password authentication is enabled', severity: 'LOW', affectedResource: 'MaxAuthTries' }),
+      ],
+      'SSH-001',
+    );
     const created = await request(app).post('/api/scans');
     expect(created.status).toBe(201);
     const scanId = created.body.data.scan.id;
@@ -190,5 +209,22 @@ describe('HTTP API', () => {
     expect(overview.body.data.score).toBe(98);
     expect(overview.body.data.totals.findings).toBe(3);
     expect(overview.body.data.system.privileges.isRoot).toBeTypeOf('boolean');
+
+    const sshAudit = await request(app).get('/api/audit/ssh');
+    expect(sshAudit.status).toBe(200);
+    expect(sshAudit.body.data.module.id).toBe('ssh');
+    expect(sshAudit.body.data.scan.id).toBe(scanId);
+    expect(sshAudit.body.data.checks).toHaveLength(1);
+    expect(sshAudit.body.data.checks[0].checkId).toBe('SSH-001');
+    expect(sshAudit.body.data.summary.failed).toBe(1);
+    expect(sshAudit.body.data.system.hostname).toBeTruthy();
+
+    const checkRow = db.prepare('SELECT COUNT(*) AS count FROM checks WHERE scan_id = ?').get(scanId);
+    expect(checkRow.count).toBe(2);
+
+    const rerun = await request(app).post('/api/audit/run/ssh');
+    expect(rerun.status).toBe(201);
+    expect(rerun.body.data.checks).toHaveLength(1);
+    expect(rerun.body.data.scan.id).not.toBe(scanId);
   });
 });

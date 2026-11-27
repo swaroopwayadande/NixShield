@@ -47,6 +47,15 @@ export async function runScan() {
   return response.data.data.scan;
 }
 
+export async function getSshAudit() {
+  return getData('/audit/ssh');
+}
+
+export async function runSshAudit() {
+  const response = await client.post('/audit/run/ssh', {});
+  return response.data.data;
+}
+
 export async function updateFindingStatus(id, status) {
   const response = await client.patch(`/findings/${id}/status`, { status });
   return response.data.data;

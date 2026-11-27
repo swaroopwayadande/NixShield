@@ -14,6 +14,12 @@ function phaseFindings(scan, moduleIds) {
   return (scan?.findings || []).filter((finding) => moduleIds.includes(finding.module));
 }
 
+function moduleDefinition(moduleId) {
+  const module = MODULES.find((item) => item.id === moduleId);
+  if (!module) throw new AppError(404, 'Audit module not found.', 'NOT_FOUND');
+  return module;
+}
+
 export function createApiController({ db, scans }) {
   return {
     health(req, res) {
@@ -71,10 +77,12 @@ export function createApiController({ db, scans }) {
             description: module.description,
             status: result?.status || 'not-scanned',
             findingCount: findings.filter((finding) => finding.module === module.id).length,
-            checksObserved: Array.isArray(result?.observations) ? result.observations.length : 0,
+            checksObserved: result?.checks?.total ?? (Array.isArray(result?.observations) ? result.observations.length : 0),
+            checks: result?.checks || null,
             limitations: result?.limitations || [],
           };
         });
+        const checkTotals = latestScan?.summary?.checks || null;
         const system = await getDetailedSystemInfo();
         sendSuccess(res, {
           module: 'OVERVIEW',
@@ -82,7 +90,13 @@ export function createApiController({ db, scans }) {
           lastAudit: latest,
           totals: {
             findings: findings.length,
-            checksObserved: modules.reduce((total, module) => total + module.checksObserved, 0),
+            checksObserved: checkTotals?.total ?? modules.reduce((total, module) => total + module.checksObserved, 0),
+            passed: checkTotals?.passed ?? 0,
+            failed: checkTotals?.failed ?? 0,
+            warnings: checkTotals?.warnings ?? 0,
+            errors: checkTotals?.errors ?? 0,
+            skipped: checkTotals?.skipped ?? 0,
+            notApplicable: checkTotals?.notApplicable ?? 0,
             ...severity,
           },
           severity,
@@ -109,6 +123,48 @@ export function createApiController({ db, scans }) {
       } catch (error) {
         next(error);
       }
+    },
+
+    moduleAudit(moduleId) {
+      return async (req, res, next) => {
+        try {
+          const module = moduleDefinition(moduleId);
+          if (!scans.moduleIds.includes(moduleId)) {
+            throw new AppError(404, 'Audit module is not enabled.', 'MODULE_DISABLED');
+          }
+          const audit = scans.getModuleAudit(moduleId);
+          const system = await getDetailedSystemInfo();
+          sendSuccess(res, {
+            module,
+            scan: audit.scan,
+            checks: audit.checks,
+            summary: audit.summary,
+            system,
+          });
+        } catch (error) {
+          next(error);
+        }
+      };
+    },
+
+    runModuleAudit(moduleId) {
+      return async (req, res, next) => {
+        try {
+          const module = moduleDefinition(moduleId);
+          if (!scans.moduleIds.includes(module.id)) {
+            throw new AppError(404, 'Audit module is not enabled.', 'MODULE_DISABLED');
+          }
+          const scan = await scans.runScan();
+          const audit = scans.getModuleAudit(module.id);
+          sendSuccess(
+            res,
+            { module, scan: audit.scan, checks: audit.checks, summary: audit.summary, run: scan },
+            201,
+          );
+        } catch (error) {
+          next(error);
+        }
+      };
     },
 
     listScans(req, res) {

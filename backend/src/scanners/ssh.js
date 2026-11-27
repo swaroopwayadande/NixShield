@@ -3,6 +3,7 @@ import path from 'node:path';
 import { assertSafeAbsolutePath } from '../utils/paths.js';
 import { formatMode } from '../utils/paths.js';
 import { resolveBinary } from '../utils/command.js';
+import { evaluateSshChecks } from '../modules/ssh/sshChecks.js';
 
 const KEYS = [
   'permitrootlogin',
@@ -11,6 +12,8 @@ const KEYS = [
   'pubkeyauthentication',
   'maxauthtries',
   'kbdinteractiveauthentication',
+  'x11forwarding',
+  'logingracetime',
 ];
 
 const DEFAULTS = {
@@ -20,6 +23,8 @@ const DEFAULTS = {
   pubkeyauthentication: 'yes',
   maxauthtries: '6',
   kbdinteractiveauthentication: 'yes',
+  x11forwarding: 'no',
+  logingracetime: '120',
 };
 
 const SSH_REFERENCE = 'https://man.openbsd.org/sshd_config';
@@ -104,6 +109,7 @@ export async function loadSshdFiles(configPath, io) {
   const includeRoot = path.dirname(assertSafeAbsolutePath(configPath));
   const files = [];
   const values = {};
+  const allValues = {};
   const matchEntries = [];
   const limitations = [];
   const seen = new Set();
@@ -148,18 +154,19 @@ export async function loadSshdFiles(configPath, io) {
         matchEntries.push(entry);
         continue;
       }
+      if (!allValues[entry.key]) allValues[entry.key] = entry;
       if (KEYS.includes(entry.key) && !values[entry.key]) values[entry.key] = entry;
     }
   }
 
   await visit(assertSafeAbsolutePath(configPath), 0, false);
-  return { files, values, matchEntries, limitations };
+  return { files, values, allValues, matchEntries, limitations };
 }
 
 export function parseSshdTestOutput(text) {
   const values = {};
   for (const entry of parseSshdConfigText(text, 'sshd -T')) {
-    if (KEYS.includes(entry.key) && !values[entry.key]) values[entry.key] = entry.value.toLowerCase();
+    if (!values[entry.key]) values[entry.key] = entry.value.toLowerCase();
   }
   return values;
 }
@@ -594,9 +601,10 @@ export async function auditSsh({
 } = {}) {
   if (!run) throw new Error('SSH auditor requires a command runner.');
   const io = { readFile, lstat, readdir };
-  const serverInstalled = Boolean(resolve('sshd'));
+  const sshdPath = resolve('sshd');
+  const serverInstalled = Boolean(sshdPath);
   const limitations = [];
-  let loaded = { files: [], values: {}, matchEntries: [], limitations: [] };
+  let loaded = { files: [], values: {}, allValues: {}, matchEntries: [], limitations: [] };
   let fileWasRead = false;
 
   try {
@@ -613,7 +621,10 @@ export async function auditSsh({
     if (error.code !== 'ENOENT') limitations.push(`sshd_config was not readable: ${error.code || error.message}`);
   }
 
-  const tested = await run('sshd', ['-T']);
+  const [tested, validation] = await Promise.all([
+    run('sshd', ['-T']),
+    run('sshd', ['-t']),
+  ]);
   let effective = null;
   if (tested.availability === 'ok' && tested.stdout.trim()) {
     effective = parseSshdTestOutput(tested.stdout);
@@ -649,11 +660,32 @@ export async function auditSsh({
     assumedDefaults,
   });
 
+  const checks = evaluateSshChecks({
+    settings: merged,
+    effective: effective || {},
+    fileValues: loaded.allValues || {},
+    service,
+    files: described,
+    validation,
+    sshdPath,
+    configPath,
+  });
+
   return {
     moduleId: 'ssh',
     status: evaluated.status,
     observations: evaluated.observations,
     findings: evaluated.findings,
+    checks,
     limitations: evaluated.limitations,
+    meta: {
+      sshdPath: sshdPath || null,
+      configPath,
+      service: { state: service.state, unit: service.unit || null },
+      validation: {
+        availability: validation.availability,
+        code: validation.code,
+      },
+    },
   };
 }

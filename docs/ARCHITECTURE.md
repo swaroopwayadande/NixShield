@@ -71,9 +71,12 @@ The SSH scanner:
    `lstat`.
 7. Emits failures with evidence, risk, remediation, and a reference.
 
-Phase 2 will convert these observations and findings into the required
-per-check records with stable IDs and `PASS` / `FAIL` / `WARNING` / `ERROR` /
-`SKIPPED` / `NOT_APPLICABLE` statuses.
+Phase 2 stores the required per-check records in the `checks` table with
+stable IDs `SSH-001` through `SSH-014` and `PASS` / `FAIL` / `WARNING` /
+`ERROR` / `SKIPPED` / `NOT_APPLICABLE` statuses. Each record carries evidence,
+impact, remediation, severity, and a reference. The SSH page reads these
+records from `GET /api/audit/ssh`; the legacy findings remain for workflow
+status and report compatibility.
 
 ## Firewall evidence model
 
