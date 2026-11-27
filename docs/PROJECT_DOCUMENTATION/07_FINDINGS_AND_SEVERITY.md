@@ -40,8 +40,8 @@ severity. Conversely, a check marked `SKIPPED` may have no corresponding finding
 See [06 — Firewall Security Auditor](06_FIREWALL_AUDITOR.md) for the eight firewall checks,
 [05 — SSH Security Auditor](05_SSH_AUDITOR.md) for the fourteen SSH checks,
 [20 — User & Privilege Auditor](20_USER_AUDITOR.md) for the twelve account checks, and
-[21 — File Permissions Auditor](21_FILE_PERMISSIONS_AUDITOR.md) for the ten permission checks.
-All 44 stable IDs are produced by these four engines.
+[21 — File Permissions Auditor](21_FILE_PERMISSIONS_AUDITOR.md) for the eleven permission checks.
+All 45 stable IDs are produced by these four engines.
 
 ---
 
@@ -152,6 +152,13 @@ never changes its severity.
 | `ERROR` | Tool exists but result could not be read or completed | `FW-002` with permission-denied policy |
 | `SKIPPED` | Check could not be performed on this host | `FW-005` with `ip6tables` missing |
 | `NOT_APPLICABLE` | The control itself is not present/applicable | `FW-003` when no implementation was selected |
+
+`ERROR` and `NOT_APPLICABLE` descriptions in the SSH, firewall, and user engines state explicitly
+that the result is unknown, is not a pass, and may require root privileges to read; the status
+logic is unchanged. `PERM-011` is a further example of a deliberately advisory result: with no
+usable `findmnt` data it is `SKIPPED`, with unreadable or truncated data it is `ERROR`, and with
+Debian-family defaults lacking `nosuid`/`nodev` it is `SKIPPED` at `INFO` severity rather than a
+failure. `noexec` is recorded in evidence but never makes a check fail.
 
 Check severities are `CRITICAL`, `HIGH`, `MEDIUM`, `LOW`, `INFO` (`CHECK_SEVERITIES`).
 

@@ -49,17 +49,19 @@ The tables use these status labels:
 | --- | --- | --- |
 | SSH checks | 14 stable checks, `SSH-001`–`SSH-014`. | `backend/src/modules/ssh/sshChecks.js` |
 | Firewall checks | 8 stable checks, `FW-001`–`FW-008`. | `backend/src/modules/firewall/firewallChecks.js` |
-| Evidence sources | `sshd -T`, `sshd -t`, `systemctl is-active ssh` then `sshd`, `ufw status verbose`, `nft list ruleset`, `iptables -S`, `ip6tables -S`, `ss -tulpen`. | `backend/src/utils/command.js`, `backend/src/scanners/ssh.js`, `backend/src/scanners/firewall.js` |
+| User & privilege checks | 12 stable checks, `USR-001`–`USR-012`, with hash-free evidence. | `backend/src/modules/users/userChecks.js`, `backend/src/scanners/users.js` |
+| File permission checks | 11 stable checks, `PERM-001`–`PERM-011`, from metadata only. | `backend/src/modules/permissions/permissionChecks.js`, `backend/src/scanners/permissions.js` |
+| Evidence sources | `sshd -T`, `sshd -t`, `systemctl is-active ssh` then `sshd`, `ufw status verbose`, `nft list ruleset`, `iptables -S`, `ip6tables -S`, `ss -tulpen`, read-only account databases/sudoers, `lstat`/`readdir` file metadata, `dpkg-query -S` for unexpected privileged binaries, and `findmnt -T <path> -o OPTIONS -n` for shared temporary mount options. | `backend/src/utils/command.js`, `backend/src/scanners/` |
 | Command safety | Fixed executable paths, argument pattern `/^[\w./:=@,-]+$/`, `execFile`, `shell: false`, 8-second default timeout (`COMMAND_TIMEOUT_MS`), 512 KiB output cap. | `backend/src/utils/command.js`, `backend/src/config/index.js` |
-| API | 23 registered routes under `/api`. | `backend/src/routes/api.js` |
+| API | 27 registered routes under `/api` (26 distinct method/path pairs). | `backend/src/routes/api.js` |
 | Response format | `{ success: true, data }` for normal JSON; raw content for reports; middleware-specific error bodies. | `backend/src/utils/response.js`, `backend/src/app.js`, `backend/src/middleware/localhost.js` |
 | Scores | Finding score and separate check score, both clamped to 0–100. | `backend/src/utils/scoring.js`, `backend/src/utils/checks.js` |
 | Persistence | SQLite tables `modules`, `scans`, `findings`, `checks`, `application_settings`; WAL mode; foreign keys on; cascade delete from scans to findings/checks. | `backend/src/database/db.js` |
 | Frontend | React 19 with Vite 6, Tailwind 4, React Router 7, Axios, Recharts, Lucide; JavaScript/JSX only; route-level lazy loading. | `frontend/src/App.jsx`, `frontend/package.json` |
-| Dashboard pages | Seven enabled pages: Overview, SSH, Firewall, Findings, History, Reports, Settings. | `frontend/src/layouts/AppShell.jsx` |
+| Dashboard pages | Nine enabled pages: Overview, SSH, Firewall, Users & Privilege, File Permissions, Findings, History, Reports, Settings. | `frontend/src/layouts/AppShell.jsx` |
 | Reports | JSON, CSV, HTML, and PDF exports from a completed stored scan. | `backend/src/services/reportService.js`, `frontend/src/pages/ReportsPage.jsx` |
 | Launchers | `run.sh` starts the whole project; `npm run scan` runs a one-off CLI audit. | `run.sh`, `backend/src/cli.js` |
-| Tests | 44 backend tests in 9 files and 7 frontend tests in 7 files pass; production build succeeds. | `backend/tests/`, `frontend/src/test/`, verified by running `npm test` |
+| Tests | 90 backend tests in 12 files and 9 frontend tests in 9 files pass; production build succeeds. | `backend/tests/`, `frontend/src/test/`, `report/evidence/npm-test.txt`, `report/evidence/npm-build.txt` |
 
 ---
 
@@ -67,7 +69,12 @@ The tables use these status labels:
 
 | Limitation | Status | What the code actually does | Practical effect |
 | --- | --- | --- | --- |
-| Only SSH and firewall are active | Known limitation (intentional) | `DEFAULT_AUDIT_MODULES = ['ssh', 'firewall']` in `constants.js`. The `users` and `permissions` engines remain in the tree and are registered with scanners, but are not scheduled by default. There are no `/api/audit/users` or `/api/audit/permissions` routes. | No user, privilege, or file-permission results appear in the dashboard. Old rows of those modules could still be filtered through the generic `/api/findings` endpoint if they existed in the database, but nothing creates them in the default configuration. |
+| All four modules run on every scan | Known behaviour (intentional) | `DEFAULT_AUDIT_MODULES = ['ssh', 'firewall', 'users', 'permissions']` in `constants.js`. Four module run endpoints and two dashboard pages are registered. | A run from any module page collects all 45 checks; the page shows only its own slice. Cost grows with the bounded permission walk. |
+| Account checks depend on readable databases | Known limitation | Unreadable passwd/group make dependent checks `ERROR`; unreadable/missing shadow makes empty-password and aging checks `ERROR`; missing sudoers is `SKIPPED`, never `PASS`. | An unprivileged audit can report gaps instead of a clean account posture. See [20 — User & Privilege Auditor](20_USER_AUDITOR.md). |
+| Password hashes are deliberately omitted | Known limitation (by design) | The user scanner stores only password-field states; `parseShadowDetails()` drops the hash and the check engine redacts hash-like tokens. | Evidence is safe to display, but the auditor cannot validate a hash's algorithm strength. |
+| Permission walk is bounded | Known limitation | `MAX_SCAN_FILES` (5000) and `SCAN_TIMEOUT_MS` (20 000 ms) stop the walk; truncation is a `WARNING` in `PERM-008`/`PERM-010`, not a pass. `/proc`, `/sys`, `/dev`, and `/run` are excluded. | Very large trees are only partially inspected; the summary reports the limits. |
+| Metadata-only permission evidence | Known limitation (by design) | The scanner uses `lstat`, never follows links, and never opens file contents; SUID/SGID baseline binaries are not flagged, and unknown package ownership yields `WARNING`. | A correct mode does not prove that file contents are safe, and unknown ownership stays a review item. See [21 — File Permissions Auditor](21_FILE_PERMISSIONS_AUDITOR.md). |
+| Mount options are advisory only | Known limitation (by design) | `PERM-011` reads only `findmnt` option names. Missing data is `SKIPPED`, denied/timeout/truncated data is `ERROR`, and Debian-family defaults lacking `nosuid`/`nodev` are `SKIPPED` at `INFO` severity, explicitly not a failure. Non-Debian defaults are `WARNING`/INFO, and `noexec` is never a failure. | NixShield reports mount hardening posture for review; it does not enforce mounts or treat common Debian defaults as weaknesses. |
 | `Match` blocks are not expanded | Known limitation | The SSH scanner records every `Match` directive as a limitation and notes that `sshd -T` describes the default connection, not every match branch. | A setting that applies only to a specific user, group, or source address is not individually assessed. |
 | First-value parsing | Known limitation | `loadSshdFiles`, `parseSshdTestOutput`, and `mergeSshSettings` keep the first value seen for a keyword (`if (!values[key])`). | This follows OpenSSH's usual first-obtained-value rule for ordinary directives, but a later conflicting line is not evaluated as a separate case, and values inside `Match` branches are not merged. |
 | Symlinks are not followed for metadata | Known limitation | `describeFiles` uses `lstat`. If a path is a symbolic link, the scanner records the link and its own metadata, sets no group/world-writable flags for the target, and adds a limitation. | The mode and ownership of the file a symlink points to are not assessed by SSH-010/SSH-011. |
@@ -92,6 +99,14 @@ illustrates honest reporting: with no `sshd` installed and firewall policy reada
 SSH-001 passed and 13 daemon checks were `NOT_APPLICABLE`, while FW-002, FW-005, and FW-006 were
 `ERROR`. That behaviour is intentional: unreadable evidence is never converted into a pass.
 
+A later live check on the same Parrot host produced 12 user checks (7 pass, 1 warning, 4 errors,
+typically from root-only shadow/sudoers evidence) and 11 permission checks (8 pass, 2 warnings,
+1 skipped). The skipped result is `PERM-011`, recorded at `INFO` severity because Debian-family
+defaults commonly omit `nosuid`/`nodev`; this is explicitly not a failure. No password hash or key
+material appeared in either API response. These are observations from one host, not a claim about
+every Linux system; the captured output is in `report/evidence/live-summary.txt` and
+`report/evidence/scan.json`.
+
 ---
 
 ## 4. Unsupported and out of scope
@@ -99,10 +114,10 @@ SSH-001 passed and 13 daemon checks were `NOT_APPLICABLE`, while FW-002, FW-005,
 | Item | Status | Explanation |
 | --- | --- | --- |
 | Automated hardening or remediation | NOT implemented | No remediation command exists. Findings include suggested remediation text for a human to apply. |
-| Scheduled or recurring audits | NOT implemented | Audits start only from `POST /api/scans`, `POST /api/audit/run/ssh`, `POST /api/audit/run/firewall`, the dashboard, or `npm run scan`. |
+| Scheduled or recurring audits | NOT implemented | Audits start only from `POST /api/scans`, the four `POST /api/audit/run/*` endpoints, the dashboard, or `npm run scan`. |
 | Remote or non-loopback deployment | NOT implemented | Explicitly rejected at startup and at request time. |
 | Industry certification or compliance scoring | NOT implemented | The score is heuristic; no CIS, STIG, or other compliance mapping is implemented. |
-| Active user/privilege and file-permission auditing | NOT implemented in the default product surface | Engines exist and are unit-tested, but they are disabled by default and have no dedicated HTTP audit routes or pages. |
+| Full sudo-policy simulation (effective rights after all rules) | NOT implemented | The user module inventories group membership and normalized NOPASSWD rules; it does not evaluate the full sudoers grammar. |
 | Multi-user access control | NOT implemented | There are no accounts, roles, or tokens in the API. |
 | Remote host scanning | NOT implemented | All evidence comes from the local machine; there is no SSH client scan path. |
 | Screenshots or visual assets | NOT implemented | No image files are committed. |
@@ -146,7 +161,9 @@ The same rule applies to findings: a missing or unreadable source does not becom
 
 | Possible future direction | Status | What would be required before it could exist |
 | --- | --- | --- |
-| Enable the legacy `users` and `permissions` modules as first-class audit modules | **NOT implemented** | Add dedicated `/api/audit/users` and `/api/audit/permissions` routes, frontend pages, default module configuration, and fresh documentation. Today they are disabled in `DEFAULT_AUDIT_MODULES`. |
+| Analyse symlink targets in permission checks | **NOT implemented** | Safe target resolution with explicit rules; today every inspected path uses `lstat` and links are only recorded. |
+| Non-Debian package ownership verification (for example RPM) | **NOT implemented** | A second allow-listed query tool and a portable ownership model; today only `dpkg-query -S` is used, and unknown stays `WARNING`. |
+| Follow-up verification of SUID/SGID changes over time | **NOT implemented** | Stored baselines per host and historical diffing; today each scan compares against a fixed built-in baseline. |
 | Scheduled or recurring audits with stored results over time | **NOT implemented** | A scheduler, job persistence, and a UI for configuring frequency. No scheduler code exists. |
 | Guided remediation or one-click hardening | **NOT implemented** | A deliberate design change to the read-only guarantee. This would need strict approval and rollback controls; it is contrary to the current product principle. |
 | Full evaluation of every `Match` branch in `sshd_config` | **NOT implemented** | Branch-aware configuration simulation in addition to `sshd -T`. Currently `Match` blocks are recorded only as a limitation. |
@@ -168,12 +185,12 @@ The same rule applies to findings: a missing or unreadable source does not becom
 | --- | --- |
 | Which modules are active by default? | `backend/src/constants.js` — `DEFAULT_AUDIT_MODULES`. |
 | Which commands can the auditor run? | `backend/src/utils/command.js` — the `ALLOWED` map. |
-| How many routes exist? | `backend/src/routes/api.js` — count the `router.*` calls (23). |
-| Which checks exist? | `backend/src/modules/ssh/sshChecks.js` and `backend/src/modules/firewall/firewallChecks.js`. |
+| How many routes exist? | `backend/src/routes/api.js` — count the `router.*` calls (27). |
+| Which checks exist? | The four engines under `backend/src/modules/`: `sshChecks.js` (14), `firewallChecks.js` (8), `users/userChecks.js` (12), and `permissions/permissionChecks.js` (11). |
 | What are the score weights? | `backend/src/utils/scoring.js` and `backend/src/utils/checks.js`. |
 | Which tables exist? | `backend/src/database/db.js` — the `SCHEMA` string. |
 | Which pages are enabled? | `frontend/src/layouts/AppShell.jsx` — the `NAV` array. |
-| Do tests still pass? | `npm test` from the repository root. |
+| Do tests still pass? | `npm test` from the repository root; captured output in `report/evidence/npm-test.txt` and `report/evidence/npm-build.txt`. |
 | Are there any screenshots? | Search the repository for image files; none are committed. |
 
 See [15 — Testing and Verification](15_TESTING_AND_VERIFICATION.md) and
@@ -186,7 +203,9 @@ See [15 — Testing and Verification](15_TESTING_AND_VERIFICATION.md) and
 - [01 — Project Overview](01_PROJECT_OVERVIEW.md) — scope and use cases.
 - [02 — System Architecture](02_SYSTEM_ARCHITECTURE.md) — how the parts connect.
 - [03 — Project Structure](03_PROJECT_STRUCTURE.md) — where each behaviour lives.
-- [05 — SSH Auditor](05_SSH_AUDITOR.md) and [06 — Firewall Auditor](06_FIREWALL_AUDITOR.md) — check details.
+- [05 — SSH Auditor](05_SSH_AUDITOR.md), [06 — Firewall Auditor](06_FIREWALL_AUDITOR.md),
+  [20 — User & Privilege Auditor](20_USER_AUDITOR.md), and
+  [21 — File Permissions Auditor](21_FILE_PERMISSIONS_AUDITOR.md) — check details for all four modules.
 - [07 — Findings and Severity](07_FINDINGS_AND_SEVERITY.md) and [08 — Security Scoring](08_SECURITY_SCORING.md) — interpreting results.
 - [13 — Security Engineering](13_SECURITY_ENGINEERING.md) — the read-only guarantee.
 - [INDEX](INDEX.md) — the full documentation set.

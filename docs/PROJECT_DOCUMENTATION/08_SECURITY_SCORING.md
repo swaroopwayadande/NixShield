@@ -215,7 +215,9 @@ The check factories default `severity` to `INFO`:
 All four engines use the same weights below; adding the user and permission modules did not change
 either scoring formula. For example, `USR-011` reports weak password aging as `WARNING` with
 `INFO` severity, so it deducts zero, while `PERM-006` reports a writable setuid binary as `FAIL`
-with `CRITICAL` severity and deducts 20.
+with `CRITICAL` severity and deducts 20. `PERM-011` demonstrates the advisory case directly: its
+Debian-family `SKIPPED` result and its non-Debian `WARNING` both carry `INFO` severity, so neither
+lowers the score.
 
 A check that reports `FAIL` or `WARNING` while keeping that default subtracts **0**, because the
 `INFO` weight is 0. The same happens if a severity string is not in the weight table. In the
@@ -223,6 +225,12 @@ shipped check sets, every `FAIL`/`WARNING` result explicitly assigns a severity,
 and informational results (for example `FW-007`, which is always `PASS` with its recorded outbound
 policy) carry `INFO` — those are excluded from scoring anyway. Developers adding checks should set
 severity explicitly or the check will not affect the score.
+
+These rules are pinned by `backend/tests/checkScoring.test.js` (8 tests, part of the 90 passing
+backend tests). It covers `PASS`, `WARNING`, `FAIL`, `ERROR`, `SKIPPED`, and `NOT_APPLICABLE`
+handling, confirms that an `INFO`-severity `WARNING` deducts zero while still appearing in the
+summary, and confirms that the total is clamped to 0 after several CRITICAL failures. The
+captured result is in `report/evidence/npm-test.txt`.
 
 ---
 
@@ -288,5 +296,5 @@ small issues. The dashboard and scan summary expose those counts for exactly thi
 - Firewall checks and the port risk table: [06 — Firewall Security Auditor](06_FIREWALL_AUDITOR.md)
 - SSH checks that feed the same scoring functions: [05 — SSH Security Auditor](05_SSH_AUDITOR.md)
 - User checks (12) and their severities: [20 — User & Privilege Auditor](20_USER_AUDITOR.md)
-- Permission checks (10) and their severities: [21 — File Permissions Auditor](21_FILE_PERMISSIONS_AUDITOR.md)
+- Permission checks (11) and their severities: [21 — File Permissions Auditor](21_FILE_PERMISSIONS_AUDITOR.md)
 - Documentation index: [INDEX](INDEX.md)

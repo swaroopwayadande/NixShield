@@ -6,7 +6,7 @@
 | 2 | Linux file modes, ownership, SUID/SGID, and sticky bits |
 | 3 | What NixShield inspects — and what it deliberately avoids |
 | 4 | Audit flowchart |
-| 5 | Check-by-check reference (PERM-001–PERM-010) |
+| 5 | Check-by-check reference (PERM-001–PERM-011) |
 | 6 | Why many observations are not vulnerabilities (false positives) |
 | 7 | Privacy and read-only guarantees |
 | 8 | Limits, related documents, and source files |
@@ -30,9 +30,10 @@ policy. If a privileged program is writable by other users, they can replace cod
 root powers. If a shared temporary directory lacks its sticky bit, users can delete each other's
 files.
 
-The file-permissions auditor answers ten stable questions about those conditions. It reads only
-**metadata** — the path, mode, owner, group, and flags of a file — never its contents. It never
-changes a mode, an owner, or a file; all remediation text is advice for an operator.
+The file-permissions auditor answers eleven stable questions about those conditions. It reads only
+**metadata** — the path, mode, owner, group, flags, package name, and mount option names — never
+file contents. It never changes a mode, an owner, or a mount; all remediation text is advice for an
+operator.
 
 ---
 
@@ -88,6 +89,15 @@ NixShield uses this **only** for privileged binaries outside the known baseline.
 more likely to be a legitimate distribution file; unknown ownership is reported as `WARNING`, not
 as a clean `PASS`.
 
+### 2.7 Temporary filesystem mount options
+
+Mount options such as `nosuid` and `nodev` can limit what a local account does with files created on
+a shared temporary filesystem. NixShield reads them with `findmnt -T <path> -o OPTIONS -n` for real,
+non-symlink directories only. This is **advisory**: `PERM-011` never mounts, remounts, or edits
+`/etc/fstab`. The distribution family is read from the `ID` field of `/etc/os-release`; `debian`,
+`ubuntu`, `kali`, and `parrot` map to the Debian family, while any other ID or an unreadable file
+maps to `other`. `ID_LIKE` is not used.
+
 ---
 
 ## 3. What NixShield inspects — and what it deliberately avoids
@@ -102,6 +112,8 @@ as a clean `PASS`.
 | World-writable paths | Discovered during the bounded directory walk, excluding shared temporary directories and privileged binaries |
 | Symlinks | Recorded when encountered on inspected paths; never followed |
 | Package ownership | `dpkg-query -S` for unexpected privileged binaries only |
+| Temporary mount options | Real, non-symlink `/tmp`, `/var/tmp`, `/dev/shm` paths are queried with `findmnt -T <path> -o OPTIONS -n`; only path, availability, and option names are kept |
+| Distribution family | `ID` from `/etc/os-release` maps `debian`/`ubuntu`/`kali`/`parrot` to the Debian family; everything else is `other` |
 
 ### 3.2 Bounds and exclusions
 
@@ -132,11 +144,12 @@ flowchart TD
     F --> G{"Unexpected privileged binary?"}
     G -- "Yes" --> H["dpkg-query -S for owning package only"]
     G -- "No" --> I["Keep as baseline evidence; no package query"]
+    E --> N["read /etc/os-release ID; findmnt for real temp dirs only"]
     H --> J["Build metadata-only facts plus scan limits"]
     I --> J
     C --> J
-    E --> J
-    J --> K["evaluatePermissionChecks: 10 stable checks"]
+    N --> J
+    J --> K["evaluatePermissionChecks: 11 stable checks"]
     K --> L["Persist findings and checks in SQLite"]
     L --> M["GET /api/audit/permissions or PermissionsPage renders the slice"]
 ```
@@ -146,7 +159,7 @@ four enabled modules and returns the permissions slice plus the complete scan un
 
 ---
 
-## 5. Check-by-check reference (PERM-001–PERM-010)
+## 5. Check-by-check reference (PERM-001–PERM-011)
 
 Only `FAIL` and `WARNING` affect the check score. A severity of `INFO` deducts zero. "Unknown"
 means the auditor could not establish a fact; it is never converted into a pass.
@@ -163,6 +176,7 @@ means the auditor could not establish a fact; it is never converted into a pass.
 | `PERM-008` | **Unexpected world-writable directories and files** — find writable paths outside known shared locations. | `FAIL` (CRITICAL) for a world-writable sensitive file; `FAIL` (HIGH) for a sensitive directory; `WARNING` (LOW) for ordinary world-writable paths; `WARNING` (MEDIUM) if the scan was truncated; `WARNING` (LOW) if paths were unreadable; `SKIPPED` if nothing was visited; `PASS` when none were found in a complete scan. | Path, mode, uid, gid, file/directory flag, plus scan limits. | Remove world write unless a documented shared workflow requires it; keep security-relevant paths root-owned. |
 | `PERM-009` | **Symlinks on sensitive paths are handled safely** — links must be seen, not followed. | `WARNING` (`INFO`, zero deduction) when links were encountered; `PASS` when none were; links are never a `FAIL` by themselves. | Link path, mode, uid, gid, and `symlink-not-followed`. | Review each link and replace unexpected links with real root-owned files after confirming the target. |
 | `PERM-010` | **Package ownership verification and bounded scan completeness** — confirm coverage and provenance. | `WARNING` (MEDIUM) if the scan was truncated or unexpected privileged binaries have unknown package ownership; `WARNING` (LOW) if paths were unreadable; `PASS` only when the scan completed and every unexpected binary matched an owning package (or none needed one). | Truncation/visited/maxFiles/timeout, or binaries with `package=<name>` / `ownership=unknown:<reason>`. | Rerun with `dpkg-query` available and a larger file limit; investigate binaries with no owning package. |
+| `PERM-011` | **Mount options for shared temporary filesystems** — advisory review only. | `SKIPPED` if there is no usable `findmnt` data; `ERROR` for `permission_denied`/`timeout`/`truncated`; `PASS` only when every inspected mount has both `nosuid` and `nodev`; Debian family missing those options gives `SKIPPED` (`INFO`) and is explicitly **not a failure**; other families give `WARNING` (`INFO`) and are not a pass. `noexec` is recorded but never a failure. | Path, family, availability, and option names from `findmnt`. | Review options against local policy before adding `nosuid` or `nodev`; `noexec` is not required for shared temporary directories. |
 
 The reference stored on each check is the CIS Distribution Independent Linux benchmark page
 (`https://www.cisecurity.org/benchmark/distribution_independent_linux`). It is a documentation
@@ -184,6 +198,8 @@ specifically to avoid crying wolf:
 | A symlink on an inspected path | The link is recorded with `lstat`, a `WARNING`/`INFO` is raised, and the target is not judged. A link alone does not prove harm. |
 | World-writable `/tmp`, `/var/tmp`, `/dev/shm` with mode `1777` | These are shared directories by design; `PERM-007` passes when the sticky bit is present. |
 | Ordinary world-writable paths elsewhere | They are `WARNING`/`LOW` review items; some applications genuinely need shared write access. |
+| Debian-family temp mounts without `nosuid`/`nodev` | Default Debian-family mounts commonly omit both options. `PERM-011` reports `SKIPPED`/`INFO` with an explicit "not a failure" explanation; the sticky bit is still assessed by `PERM-007`. |
+| Shared temp mounts without `noexec` | `noexec` is written into the evidence but is never a failure condition for a shared temporary directory. |
 | Bounded scan truncated or paths unreadable | The auditor reports reduced coverage instead of claiming a clean result — but also does not invent a failure. |
 
 Conversely, two conditions are treated as definite failures because they are unsafe regardless of
@@ -198,9 +214,11 @@ never applies a remediation itself.
 
 1. **Metadata only.** The check engine receives paths, modes, UIDs, GIDs, flags, and an optional
    package name. It never receives file contents, key material, or command output text.
-2. **No inspected file contents are opened.** The scanner uses `lstat`, `readdir`, and one
-   allow-listed `dpkg-query -S` invocation. It reads `/etc/passwd` and `/etc/group` only to find
-   home directories; it never opens a sensitive file, key file, or directory target for content.
+2. **No inspected file contents are opened.** The scanner uses `lstat`, `readdir`, one
+   allow-listed `dpkg-query -S` invocation, and the fixed `findmnt -T <path> -o OPTIONS -n`
+   invocation. It reads `/etc/passwd`, `/etc/group`, and `/etc/os-release` only for account and
+   distribution identifiers; it never opens a sensitive file, key file, or directory target for
+   content.
 3. **Links are never followed.** `lstat` records the link itself; traversal skips symbolic links
    after recording them.
 4. **Bounded and excluded.** File count and time limits plus `/proc`, `/sys`, `/dev`, and `/run`
@@ -211,8 +229,10 @@ never applies a remediation itself.
 6. **No secrets in evidence.** Because no file contents are read, password hashes and private keys
    cannot enter the report; the generic `scrubSecrets()` helper still applies to all findings.
 
-Live verification on the development Parrot host returned 10 permission checks with 8 passes and
-2 warnings, and no key material or hashes in the API responses.
+Live verification on the development Parrot host returned 11 permission checks with 8 passes,
+2 warnings, and 1 skipped (`PERM-011`, `INFO` severity on Debian-family defaults). The sticky bit
+still passed as `PERM-007`, and no key material or hashes appeared in the API responses. Captured
+output: `report/evidence/live-summary.txt` and `report/evidence/scan.json`.
 
 ---
 
@@ -221,6 +241,7 @@ Live verification on the development Parrot host returned 10 permission checks w
 | Limit | Effect |
 | --- | --- |
 | Debian-family package query | `dpkg-query -S` is used only for unexpected privileged binaries; on other distributions ownership stays `unknown` (`WARNING`) |
+| Advisory mount-option check | `PERM-011` reads `findmnt` options but does not enforce mount hardening; Debian-family defaults are `SKIPPED`/INFO, not a failure, and `noexec` is never required |
 | Bounded walk | Large trees can be truncated; coverage is reported as a warning, not a pass |
 | Metadata only | A correct mode does not prove that the file's *contents* are safe |
 | No symlink target analysis | Links are recorded, not resolved; a safe-looking link may still need manual review |

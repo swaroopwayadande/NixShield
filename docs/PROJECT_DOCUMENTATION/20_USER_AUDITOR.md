@@ -53,8 +53,8 @@ alice:x:1000:1000:Alice:/home/alice:/bin/bash
 
 The fields used by this auditor are the name (`alice`), the user ID (`1000`), the group ID
 (`1000`), the home directory, the shell, and the password-field **state**. The auditor does not
-need the password value itself: it classifies the field as empty, hash-present, or normal and
-discards the rest.
+need the password value itself: it classifies the field as `empty`, `shadow`, `locked`, or
+`hash-present` and discards the rest.
 
 A **UID** (user ID) is the number the kernel uses for access checks. `root` is UID 0. Linux
 conventionally uses UIDs below 1000 for **system accounts** (services such as `www-data`) and
@@ -212,7 +212,8 @@ changes the host.
 The user module is designed so that inspecting accounts does not expose secrets:
 
 1. **No hash values are printed or stored.** `parseShadowDetails()` omits the hash field; the
-   account scanner reports only states such as `empty`, `hash-present`, or `normal`.
+   account scanner reports only states such as `empty`, `shadow`, `locked`, `hash-present`, or
+   `set`.
 2. **Check evidence is redacted.** The check factory applies redaction patterns for crypt hashes
    (`$id$salt$hash` form) and long opaque tokens before a check string is produced.
 3. **Sudoers evidence is minimized.** Only whitespace-normalized `NOPASSWD` rules are kept;

@@ -34,11 +34,15 @@ host. After each change, run `npm run scan` or use the dashboard's
 | `/tmp` missing sticky bit | `sudo chmod 0777 /tmp` on a test host | `PERM-007` FAIL/HIGH; restore `1777` afterwards |
 | World-writable sensitive file | `sudo chmod 0666 /etc/passwd` on a test host | `PERM-001` FAIL/CRITICAL; restore mode afterwards |
 | Symlink on sensitive path | replace a test config file with a symlink | `PERM-009` WARNING/INFO; link is not followed |
+| Shared temp mount options | keep Debian-family defaults on `/tmp`, `/var/tmp`, `/dev/shm` | `PERM-011` SKIPPED/INFO; missing `nosuid`/`nodev` is explicitly not a failure on Debian-family systems |
+| Hardened temp mounts | mount all three temp paths with `nosuid,nodev` on a test host | `PERM-011` PASS |
+| Unreadable mount data | make `findmnt` unavailable or return permission-denied output | `PERM-011` SKIPPED (unavailable) or ERROR (denied/timeout/truncated), never PASS |
+| `noexec` absent | leave `noexec` off a shared temporary directory | Recorded in evidence only; never a failure by itself |
 
 ## Assertions that always hold
 
 - Every check has a stable ID (`SSH-001`–`SSH-014`, `FW-001`–`FW-008`,
-  `USR-001`–`USR-012`, `PERM-001`–`PERM-010`).
+  `USR-001`–`USR-012`, `PERM-001`–`PERM-011`) — 45 checks in total.
 - `ERROR`, `SKIPPED`, and `NOT_APPLICABLE` are never converted to PASS.
 - No check result is fabricated when a command or file is missing or unreadable.
 - Password hashes, raw shadow entries, private keys, and file contents are never exposed.
@@ -53,9 +57,11 @@ host. After each change, run `npm run scan` or use the dashboard's
 
 ```bash
 cd ~/NixShield
-npm test        # 72 backend + 9 frontend checks
+npm test        # 90 backend + 9 frontend checks
 npm run build   # production bundle
 ```
 
 Unit tests use fixtures and never require root. The live scenarios above use the
-real host and are meant for disposable machines.
+real host and are meant for disposable machines. Captured output for the current
+release is in `report/evidence/npm-test.txt`, `report/evidence/npm-build.txt`,
+`report/evidence/scan.json`, and `report/evidence/live-summary.txt`.

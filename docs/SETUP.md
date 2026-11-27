@@ -35,10 +35,14 @@ sudo ufw status verbose
 sudo iptables -S
 sudo nft list ruleset
 ss -tulpen
+findmnt -T /tmp -o OPTIONS -n
 ```
 
 The auditor does not need every utility to be installed. Missing tools are
-reported as unavailable, not as a passed check.
+reported as unavailable, not as a passed check. `findmnt` comes from `util-linux`
+and is only used to read mount options for shared temporary directories; if it is
+missing or reports no usable data, `PERM-011` is `SKIPPED`, not passed. The command
+is read-only and uses fixed arguments (`findmnt -T <path> -o OPTIONS -n`).
 
 ## 3. Install the application
 
@@ -47,6 +51,10 @@ cd ~/NixShield
 npm install
 npm test
 ```
+
+The captured output for the current release is kept in `report/evidence/npm-test.txt`
+and `report/evidence/npm-build.txt` (90 backend tests in 12 files, 9 frontend tests
+in 9 files, and a successful production build).
 
 ## 4. Run it
 

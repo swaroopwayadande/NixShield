@@ -1,0 +1,32 @@
+# Live verification evidence
+Generated: 2026-11-27T16:59:31Z
+
+## Health
+{"success":true,"data":{"status":"ok","service":"nixshield","time":"2026-11-27T16:59:31.466Z"}}
+
+## Scan
+scan_id=bbbf670c-3121-4a3c-8c88-21c0f61a1be1 score=77 status=completed
+modules=ssh,firewall,users,permissions
+ssh_checks=14 summary={"total":14,"passed":1,"failed":0,"warnings":0,"errors":0,"skipped":0,"notApplicable":13,"severity":{"CRITICAL":0,"HIGH":0,"MEDIUM":0,"LOW":0,"INFO":0}}
+firewall_checks=8 summary={"total":8,"passed":1,"failed":0,"warnings":1,"errors":3,"skipped":1,"notApplicable":2,"severity":{"CRITICAL":0,"HIGH":0,"MEDIUM":0,"LOW":1,"INFO":0}}
+users_checks=12 summary={"total":12,"passed":7,"failed":0,"warnings":1,"errors":4,"skipped":0,"notApplicable":0,"severity":{"CRITICAL":0,"HIGH":0,"MEDIUM":1,"LOW":0,"INFO":0}}
+permissions_checks=11 summary={"total":11,"passed":8,"failed":0,"warnings":2,"errors":0,"skipped":1,"notApplicable":0,"severity":{"CRITICAL":0,"HIGH":0,"MEDIUM":1,"LOW":0,"INFO":1}}
+
+## Temp directory mount options (read-only findmnt)
+/tmp mode=1777 root:root
+/tmp options=rw,noatime,inode64
+/var/tmp mode=1777 root:root
+/var/tmp options=rw,relatime,ssd,discard=async,space_cache=v2,subvolid=256,subvol=/@
+/dev/shm mode=1777 root:root
+/dev/shm options=rw,nosuid,nodev,inode64
+
+## Package ownership (read-only dpkg-query)
+/usr/bin/passwd -> passwd: /usr/bin/passwd
+/usr/bin/sudo -> sudo: /usr/bin/sudo
+/usr/bin/su -> util-linux: /usr/bin/su
+/usr/bin/vmware-user-suid-wrapper -> open-vm-tools-desktop: /usr/bin/vmware-user-suid-wrapper
+
+## Scoring verification (manual vs API)
+manual_check_score=88 deductions=12
+api_check_score=88
+Only FAIL and WARNING checks deduct. ERROR, SKIPPED and NOT_APPLICABLE do not deduct.

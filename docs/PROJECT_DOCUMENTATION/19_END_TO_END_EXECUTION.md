@@ -8,22 +8,25 @@
 | 4 | SSH stage-by-stage explanation |
 | 5 | Firewall sequence diagram |
 | 6 | Firewall stage-by-stage explanation |
-| 7 | Where things can stop early |
-| 8 | Terms used in this document |
-| 9 | Source files that back the trace |
+| 7 | Users and Permissions: the same path, different evidence |
+| 8 | Where things can stop early |
+| 9 | Terms used in this document |
+| 10 | Source files that back the trace |
 
 This document follows one action all the way through NixShield: you click **Run read-only audit**
 and results appear on the screen. It does this twice — once for the SSH page and once for the
 Firewall page — with a separate **Mermaid sequence diagram** for each. A sequence diagram draws
 time going downwards and shows which part of the system talks to which other part.
 
-Every claim below was checked against the source files listed in section 9. Illustrative examples
+Every claim below was checked against the source files listed in section 10. Illustrative examples
 are labelled **Illustrative example**; the diagrams describe real code paths, not invented ones.
 
-> **Key fact up front:** both run buttons call the same backend orchestration function. The
-> endpoint `/api/audit/run/ssh` and the endpoint `/api/audit/run/firewall` each run **all enabled
-> modules** (`ssh,firewall`) and then return the requested module's view. This is why the code path
-> is identical in shape for both pages; only the commands, parsers, and check engines differ.
+> **Key fact up front:** all four run buttons call the same backend orchestration function. The
+> endpoints `/api/audit/run/ssh`, `/api/audit/run/firewall`, `/api/audit/run/users`, and
+> `/api/audit/run/permissions` each run **all four enabled modules**
+> (`ssh,firewall,users,permissions`) and then return the requested module's view (plus the full scan
+> under `run`). The code path is identical in shape for every page; only the evidence collectors and
+> check engines differ.
 
 ---
 
@@ -74,7 +77,9 @@ flowchart LR
     N --> O[15 Dashboard renders]
 ```
 
-Stages 1–6 and 12–15 are shared by both modules. Stages 7–11 are where SSH and Firewall diverge.
+Stages 1–6 and 12–15 are shared by all four modules. Stages 7–11 are where the evidence
+collectors diverge. The Users and Permissions pages use exactly the same stage sequence; their
+differences are summarised in [section 7](#7-users-and-permissions-the-same-path-different-evidence).
 
 ---
 
@@ -170,8 +175,8 @@ and shapes the response.
 
 `backend/src/services/scanService.js` is the conductor. It refuses a second concurrent scan with
 HTTP `409` (`SCAN_IN_PROGRESS`), creates a `randomUUID()` scan id, records host facts, and inserts a
-`scans` row with status `running`. It then runs each enabled module (SSH and firewall) and gathers
-findings, checks, observations, and limitations. A **service** is a layer that coordinates work
+`scans` row with status `running`. It then runs each enabled module (SSH, firewall, users, and
+permissions) and gathers findings, checks, observations, and limitations. A **service** is a layer that coordinates work
 between controllers, scanners, and the database.
 
 ### Stage 7 — Linux command execution
@@ -408,7 +413,30 @@ page's findings are read-only here; workflow changes are made on the Findings pa
 
 ---
 
-## 7. Where things can stop early
+## 7. Users and Permissions: the same path, different evidence
+
+The two newer pages follow the identical 15 stages; only stages 7–10 change. Their headers read
+`Module 3 of 4` and `Module 4 of 4` (the SSH and Firewall headers still use the older `of 2`
+wording — a cosmetic label only).
+
+| Page | Run endpoint | Follow-up GET | Evidence at stages 7–9 | Stage 10 engine |
+| --- | --- | --- | --- | --- |
+| Users & Privilege (`/users`) | `POST /api/audit/run/users` | `GET /api/audit/users` | Reads `/etc/passwd`, `/etc/group`, `/etc/shadow` (state and aging only), and sudoers files via `lstat`; no external command | `evaluateUserChecks()` — 12 `USR-*` checks |
+| File Permissions (`/permissions`) | `POST /api/audit/run/permissions` | `GET /api/audit/permissions` | Reads metadata with `lstat`/`readdir`, bounded file walk, tmp-dir sticky bits, and `dpkg-query -S` only for unexpected privileged binaries | `evaluatePermissionChecks()` — 10 `PERM-*` checks |
+
+Both pages use the same check filters, evidence detail pane, stored findings list, and workflow
+status control as the SSH page. Changing a finding's status calls
+`PATCH /api/findings/:id/status` and re-scores the scan; it never changes the host.
+
+Privacy differences worth remembering: the user engine never prints password hashes and its
+sudoers parser keeps only normalized NOPASSWD rules; the permission engine reads no file contents
+and never follows a symlink. Full details are in
+[20 — User & Privilege Auditor](20_USER_AUDITOR.md) and
+[21 — File Permissions Auditor](21_FILE_PERMISSIONS_AUDITOR.md).
+
+---
+
+## 8. Where things can stop early
 
 | Condition | Stage | Result |
 | --- | --- | --- |
@@ -426,7 +454,7 @@ page's findings are read-only here; workflow changes are made on the Findings pa
 
 ---
 
-## 8. Terms used in this document
+## 9. Terms used in this document
 
 | Term | Short meaning here |
 | --- | --- |
@@ -451,25 +479,31 @@ The full definitions are in the [GLOSSARY](GLOSSARY.md).
 
 ---
 
-## 9. Source files that back the trace
+## 10. Source files that back the trace
 
 | File | Role in this document |
 | --- | --- |
 | `frontend/src/pages/SshPage.jsx` | Stages 1, 2, 14, 15 for SSH |
 | `frontend/src/pages/FirewallPage.jsx` | Stages 1, 2, 14, 15 for firewall |
+| `frontend/src/pages/UsersPage.jsx` | Stages 1, 2, 14, 15 for users (section 7) |
+| `frontend/src/pages/PermissionsPage.jsx` | Stages 1, 2, 14, 15 for permissions (section 7) |
 | `frontend/src/services/api.js` | Stage 3 and the follow-up GET |
 | `frontend/src/App.jsx` | Route-level page loading |
 | `backend/src/app.js` | Middleware chain, CORS, Helmet, rate limit, static files |
-| `backend/src/routes/api.js` | Stage 4 route table (23 routes) |
+| `backend/src/routes/api.js` | Stage 4 route table (27 routes) |
 | `backend/src/routes/schemas.js` | Zod schemas used by validation |
 | `backend/src/middleware/validate.js` | Zod validation middleware |
 | `backend/src/controllers/apiController.js` | Stages 5 and 13 |
 | `backend/src/services/scanService.js` | Stages 6, 11, 12 |
 | `backend/src/scanners/ssh.js` | SSH stages 7–10 |
 | `backend/src/scanners/firewall.js` | Firewall stages 7–10 |
+| `backend/src/scanners/users.js` | Users stages 7–10 (section 7) |
+| `backend/src/scanners/permissions.js` | Permissions stages 7–10 (section 7) |
 | `backend/src/utils/command.js` | Fixed-path `execFile` runner |
 | `backend/src/modules/ssh/sshChecks.js` | 14 SSH check definitions |
 | `backend/src/modules/firewall/firewallChecks.js` | 8 firewall check definitions |
+| `backend/src/modules/users/userChecks.js` | 12 user check definitions |
+| `backend/src/modules/permissions/permissionChecks.js` | 10 permission check definitions |
 | `backend/src/utils/findings.js` | Stage 11 secret redaction and fingerprints |
 | `backend/src/utils/scoring.js` | Finding score weights and deduplication |
 | `backend/src/utils/checks.js` | Check score weights and status summary |

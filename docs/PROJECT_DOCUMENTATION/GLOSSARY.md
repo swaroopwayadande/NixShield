@@ -11,7 +11,7 @@
 | 7 | Results, findings, and scoring |
 | 8 | Where to go next |
 
-This glossary defines more than 80 terms used in NixShield and its documentation. Each definition
+This glossary defines more than 90 terms used in NixShield and its documentation. Each definition
 is written for a beginner. A term can have a narrower meaning elsewhere; here it is explained in
 the way this project uses it. Related reading is linked from the final section.
 
@@ -46,6 +46,25 @@ the way this project uses it. Related reading is linked from the final section.
 | **Match block** | A conditional section of `sshd_config`. `sshd -T` describes the default connection, not every Match branch, so NixShield reports this as a limitation. |
 | **/proc** | A virtual directory exposing kernel and process information. NixShield reads `/proc/meminfo` for memory facts. |
 | **os-release** | The `/etc/os-release` file describing the Linux distribution name and version. |
+| **System account** | An account below UID 1000, usually created for a service rather than a person. |
+| **Interactive account** | An account with UID 1000–65533 and a shell that can be used for a login session. |
+| **UID 0** | The superuser UID. Only one account, normally `root`, should hold it. |
+| **Account database** | A system file listing accounts and groups, such as `/etc/passwd` or `/etc/group`. |
+| **shadow file** | `/etc/shadow`, which stores password state and aging data and is usually root-readable only. NixShield never prints its hashes. |
+| **gshadow** | `/etc/gshadow`, the shadow companion for group passwords. |
+| **sudoers** | The configuration under `/etc/sudoers` and `/etc/sudoers.d` that defines who may run privileged commands. |
+| **NOPASSWD** | A sudoers rule that allows a command without re-entering a password. NixShield records normalized rules only. |
+| **Password aging** | Limits on how long a password may be used, such as `maxDays` and `lastChange`. NixShield treats 365 days or less as bounded. |
+| **SUID / SGID** | Permission bits that run a program with the privileges of its owner (SUID) or group (SGID). A known baseline is not reported as a weakness. |
+| **Sticky bit** | A directory bit, as on `/tmp`, that prevents users from deleting each other's files. Mode `1777` includes it. |
+| **`lstat`** | A filesystem call that describes a file *without* following a symbolic link. NixShield's permission checks use it exclusively. |
+| **Symbolic-link safety** | Recording a link instead of following it, so the target's contents and mode cannot be pulled into an audit. |
+| **`dpkg-query -S`** | A Debian-family command that reports which package owns a file. NixShield uses it only for unexpected privileged binaries. |
+| **Package ownership** | The installed package that supplied a file. Unknown ownership is a `WARNING`, never a clean pass. |
+| **Mount options** | Flags on a mounted filesystem, such as `nosuid`, `nodev`, and `noexec`. `PERM-011` reviews these for shared temporary directories as advisory evidence. |
+| **`findmnt`** | A read-only utility that reports mount information. NixShield runs only `findmnt -T <path> -o OPTIONS -n` for real, non-symlink temp directories. |
+| **Distribution family** | The group a host belongs to according to the `ID` in `/etc/os-release`. Debian, Ubuntu, Kali, and Parrot map to the Debian family; everything else is `other`. Family affects how `PERM-011` interprets missing `nosuid`/`nodev`. |
+| **Bounded scan** | A filesystem walk limited by file count and time (`MAX_SCAN_FILES`, `SCAN_TIMEOUT_MS`); truncation is reported honestly. |
 
 ---
 
@@ -272,7 +291,10 @@ the way this project uses it. Related reading is linked from the final section.
 | **Comparison** | Grouping findings across two audits into new, persistent, and resolved by fingerprint. |
 | **History** | The stored list of past audits. |
 | **Report** | An export built from a stored scan: JSON, CSV, HTML, or PDF. |
-| **Dashboard** | The local web interface in the browser, with seven pages. |
+| **Dashboard** | The local web interface in the browser, with nine pages. |
+| **Check ID** | A stable identifier such as `USR-007`, `PERM-006`, or `PERM-011` used to compare results across scans. |
+| **Metadata-only evidence** | Facts about a file (mode, owner, group, flags) rather than its contents. Used by the permission module. |
+| **False positive** | A flagged condition that turns out to be intentional. NixShield marks review items as `WARNING` instead of inventing certainty. |
 
 ---
 
@@ -283,6 +305,8 @@ the way this project uses it. Related reading is linked from the final section.
 | Linux concepts behind the commands | [04 — Linux Fundamentals](04_LINUX_FUNDAMENTALS.md) |
 | SSH checks and terminology in depth | [05 — SSH Auditor](05_SSH_AUDITOR.md) |
 | Firewall checks and terminology in depth | [06 — Firewall Auditor](06_FIREWALL_AUDITOR.md) |
+| Account, privilege, and sudoers terminology | [20 — User & Privilege Auditor](20_USER_AUDITOR.md) |
+| File modes, SUID/SGID, and symlink safety | [21 — File Permissions Auditor](21_FILE_PERMISSIONS_AUDITOR.md) |
 | Findings, statuses, and severities | [07 — Findings and Severity](07_FINDINGS_AND_SEVERITY.md) |
 | Worked scoring examples | [08 — Security Scoring](08_SECURITY_SCORING.md) |
 | Safe command execution | [13 — Security Engineering](13_SECURITY_ENGINEERING.md) |

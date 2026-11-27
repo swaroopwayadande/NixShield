@@ -1,0 +1,171 @@
+
+> nixshield@1.0.0 test
+> npm run test -w backend && npm run test -w frontend
+
+
+> nixshield-backend@1.0.0 test
+> vitest run
+
+
+ RUN  v3.2.7 /home/swaroop/LINUX HARDNER/NixShield/backend
+
+ ✓ tests/firewallChecks.test.js (8 tests) 16ms
+ ✓ tests/sshChecks.test.js (8 tests) 17ms
+ ✓ tests/checkScoring.test.js (8 tests) 8ms
+ ✓ tests/firewall.test.js (5 tests) 16ms
+ ✓ tests/permissions.test.js (4 tests) 22ms
+ ✓ tests/users.test.js (3 tests) 28ms
+ ✓ tests/ssh.test.js (5 tests) 17ms
+ ✓ tests/safety.test.js (3 tests) 14ms
+ ✓ tests/permissionChecks.test.js (26 tests) 72ms
+ ✓ tests/userChecks.test.js (11 tests) 80ms
+ ✓ tests/scoring.test.js (4 tests) 5ms
+stdout | tests/api.test.js > HTTP API > exposes health, system, and exactly four modules
+{"time":"2026-11-27T16:59:25.839Z","level":"info","message":"request","method":"GET","path":"/health","status":200,"durationMs":5}
+
+stdout | tests/api.test.js > HTTP API > exposes health, system, and exactly four modules
+{"time":"2026-11-27T16:59:25.847Z","level":"info","message":"request","method":"GET","path":"/system","status":200,"durationMs":2}
+
+stdout | tests/api.test.js > HTTP API > exposes health, system, and exactly four modules
+{"time":"2026-11-27T16:59:25.850Z","level":"info","message":"request","method":"GET","path":"/system/info","status":200,"durationMs":1}
+
+stdout | tests/api.test.js > HTTP API > exposes health, system, and exactly four modules
+{"time":"2026-11-27T16:59:25.852Z","level":"info","message":"request","method":"GET","path":"/modules","status":200,"durationMs":0}
+
+stdout | tests/api.test.js > HTTP API > validates requests and blocks a second concurrent scan
+{"time":"2026-11-27T16:59:25.862Z","level":"info","message":"request","method":"POST","path":"/api/scans","status":400,"durationMs":1}
+
+stdout | tests/api.test.js > HTTP API > validates requests and blocks a second concurrent scan
+{"time":"2026-11-27T16:59:25.866Z","level":"info","message":"scan started","scanId":"b37a55f5-fe59-4a5e-bb6b-ac3f8aee93e7"}
+
+stdout | tests/api.test.js > HTTP API > validates requests and blocks a second concurrent scan
+{"time":"2026-11-27T16:59:25.868Z","level":"info","message":"request","method":"POST","path":"/api/scans","status":409,"durationMs":1}
+
+stdout | tests/api.test.js > HTTP API > validates requests and blocks a second concurrent scan
+{"time":"2026-11-27T16:59:25.869Z","level":"info","message":"scan completed","scanId":"b37a55f5-fe59-4a5e-bb6b-ac3f8aee93e7","score":80,"findings":2}
+
+stdout | tests/api.test.js > HTTP API > validates requests and blocks a second concurrent scan
+{"time":"2026-11-27T16:59:25.870Z","level":"info","message":"request","method":"POST","path":"/scans","status":201,"durationMs":6}
+
+stdout | tests/api.test.js > HTTP API > persists history, updates status, and renders json, html, and pdf reports
+{"time":"2026-11-27T16:59:25.874Z","level":"info","message":"scan started","scanId":"bf1a12dc-a347-452e-90da-f9a6b0b29c1b"}
+
+stdout | tests/api.test.js > HTTP API > persists history, updates status, and renders json, html, and pdf reports
+{"time":"2026-11-27T16:59:25.875Z","level":"info","message":"scan completed","scanId":"bf1a12dc-a347-452e-90da-f9a6b0b29c1b","score":78,"findings":3}
+
+stdout | tests/api.test.js > HTTP API > persists history, updates status, and renders json, html, and pdf reports
+{"time":"2026-11-27T16:59:25.875Z","level":"info","message":"request","method":"POST","path":"/scans","status":201,"durationMs":2}
+
+stdout | tests/api.test.js > HTTP API > persists history, updates status, and renders json, html, and pdf reports
+{"time":"2026-11-27T16:59:25.879Z","level":"info","message":"request","method":"GET","path":"/scans","status":200,"durationMs":1}
+
+stdout | tests/api.test.js > HTTP API > persists history, updates status, and renders json, html, and pdf reports
+{"time":"2026-11-27T16:59:25.882Z","level":"info","message":"request","method":"GET","path":"/findings","status":200,"durationMs":1}
+
+stdout | tests/api.test.js > HTTP API > persists history, updates status, and renders json, html, and pdf reports
+{"time":"2026-11-27T16:59:25.886Z","level":"info","message":"request","method":"PATCH","path":"/findings/3234390f-1bd9-4e7e-a442-c74e9bcb0257/status","status":200,"durationMs":2}
+
+stdout | tests/api.test.js > HTTP API > persists history, updates status, and renders json, html, and pdf reports
+{"time":"2026-11-27T16:59:25.888Z","level":"info","message":"request","method":"PATCH","path":"/api/findings/3234390f-1bd9-4e7e-a442-c74e9bcb0257/status","status":400,"durationMs":1}
+
+stdout | tests/api.test.js > HTTP API > persists history, updates status, and renders json, html, and pdf reports
+{"time":"2026-11-27T16:59:25.889Z","level":"info","message":"request","method":"GET","path":"/api/scans/not-a-uuid","status":400,"durationMs":0}
+
+stdout | tests/api.test.js > HTTP API > persists history, updates status, and renders json, html, and pdf reports
+{"time":"2026-11-27T16:59:25.891Z","level":"info","message":"request","method":"GET","path":"/reports/bf1a12dc-a347-452e-90da-f9a6b0b29c1b/json","status":200,"durationMs":1}
+
+stdout | tests/api.test.js > HTTP API > persists history, updates status, and renders json, html, and pdf reports
+{"time":"2026-11-27T16:59:25.893Z","level":"info","message":"request","method":"GET","path":"/reports/bf1a12dc-a347-452e-90da-f9a6b0b29c1b/html","status":200,"durationMs":1}
+
+stdout | tests/api.test.js > HTTP API > persists history, updates status, and renders json, html, and pdf reports
+{"time":"2026-11-27T16:59:25.896Z","level":"info","message":"request","method":"GET","path":"/reports/bf1a12dc-a347-452e-90da-f9a6b0b29c1b/csv","status":200,"durationMs":1}
+
+stdout | tests/api.test.js > HTTP API > persists history, updates status, and renders json, html, and pdf reports
+{"time":"2026-11-27T16:59:25.963Z","level":"info","message":"request","method":"GET","path":"/reports/bf1a12dc-a347-452e-90da-f9a6b0b29c1b/pdf","status":200,"durationMs":66}
+
+stdout | tests/api.test.js > HTTP API > persists history, updates status, and renders json, html, and pdf reports
+{"time":"2026-11-27T16:59:25.967Z","level":"info","message":"request","method":"GET","path":"/audit/overview","status":200,"durationMs":2}
+
+stdout | tests/api.test.js > HTTP API > persists history, updates status, and renders json, html, and pdf reports
+{"time":"2026-11-27T16:59:25.970Z","level":"info","message":"request","method":"GET","path":"/audit/ssh","status":200,"durationMs":1}
+
+stdout | tests/api.test.js > HTTP API > persists history, updates status, and renders json, html, and pdf reports
+{"time":"2026-11-27T16:59:25.974Z","level":"info","message":"scan started","scanId":"c0bdc953-f74a-495d-b55e-aded6fd80f82"}
+
+stdout | tests/api.test.js > HTTP API > persists history, updates status, and renders json, html, and pdf reports
+{"time":"2026-11-27T16:59:25.975Z","level":"info","message":"scan completed","scanId":"c0bdc953-f74a-495d-b55e-aded6fd80f82","score":98,"findings":3}
+
+stdout | tests/api.test.js > HTTP API > persists history, updates status, and renders json, html, and pdf reports
+{"time":"2026-11-27T16:59:25.976Z","level":"info","message":"request","method":"POST","path":"/audit/run/ssh","status":201,"durationMs":2}
+
+stdout | tests/api.test.js > HTTP API > exposes users and permissions audit endpoints
+{"time":"2026-11-27T16:59:25.979Z","level":"info","message":"request","method":"GET","path":"/audit/users","status":200,"durationMs":1}
+
+stdout | tests/api.test.js > HTTP API > exposes users and permissions audit endpoints
+{"time":"2026-11-27T16:59:25.981Z","level":"info","message":"scan started","scanId":"0a819979-8beb-46a8-b6eb-0612f28b8324"}
+
+stdout | tests/api.test.js > HTTP API > exposes users and permissions audit endpoints
+{"time":"2026-11-27T16:59:25.981Z","level":"info","message":"scan completed","scanId":"0a819979-8beb-46a8-b6eb-0612f28b8324","score":98,"findings":3}
+
+stdout | tests/api.test.js > HTTP API > exposes users and permissions audit endpoints
+{"time":"2026-11-27T16:59:25.982Z","level":"info","message":"request","method":"POST","path":"/audit/run/users","status":201,"durationMs":2}
+
+stdout | tests/api.test.js > HTTP API > exposes users and permissions audit endpoints
+{"time":"2026-11-27T16:59:25.984Z","level":"info","message":"request","method":"GET","path":"/audit/permissions","status":200,"durationMs":1}
+
+stdout | tests/api.test.js > HTTP API > exposes users and permissions audit endpoints
+{"time":"2026-11-27T16:59:25.986Z","level":"info","message":"scan started","scanId":"4e02d60d-c122-46c8-b5ea-74182f75d57a"}
+
+stdout | tests/api.test.js > HTTP API > exposes users and permissions audit endpoints
+{"time":"2026-11-27T16:59:25.987Z","level":"info","message":"scan completed","scanId":"4e02d60d-c122-46c8-b5ea-74182f75d57a","score":98,"findings":3}
+
+stdout | tests/api.test.js > HTTP API > exposes users and permissions audit endpoints
+{"time":"2026-11-27T16:59:25.987Z","level":"info","message":"request","method":"POST","path":"/audit/run/permissions","status":201,"durationMs":2}
+
+stdout | tests/api.test.js > HTTP API > exposes history comparison, settings, and safe audit deletion
+{"time":"2026-11-27T16:59:25.989Z","level":"info","message":"request","method":"GET","path":"/history","status":200,"durationMs":0}
+
+stdout | tests/api.test.js > HTTP API > exposes history comparison, settings, and safe audit deletion
+{"time":"2026-11-27T16:59:25.991Z","level":"info","message":"request","method":"GET","path":"/settings","status":200,"durationMs":0}
+
+stdout | tests/api.test.js > HTTP API > exposes history comparison, settings, and safe audit deletion
+{"time":"2026-11-27T16:59:25.993Z","level":"info","message":"request","method":"GET","path":"/history/compare","status":200,"durationMs":1}
+
+stdout | tests/api.test.js > HTTP API > exposes history comparison, settings, and safe audit deletion
+{"time":"2026-11-27T16:59:25.994Z","level":"info","message":"request","method":"GET","path":"/api/history/compare","status":400,"durationMs":0}
+
+stdout | tests/api.test.js > HTTP API > exposes history comparison, settings, and safe audit deletion
+{"time":"2026-11-27T16:59:25.995Z","level":"info","message":"request","method":"DELETE","path":"/history/4e02d60d-c122-46c8-b5ea-74182f75d57a","status":200,"durationMs":0}
+
+stdout | tests/api.test.js > HTTP API > exposes history comparison, settings, and safe audit deletion
+{"time":"2026-11-27T16:59:25.997Z","level":"info","message":"request","method":"GET","path":"/api/scans/4e02d60d-c122-46c8-b5ea-74182f75d57a","status":404,"durationMs":1}
+
+ ✓ tests/api.test.js (5 tests) 183ms
+
+ Test Files  12 passed (12)
+      Tests  90 passed (90)
+   Start at  22:29:24
+   Duration  1.01s (transform 536ms, setup 0ms, collect 1.91s, tests 479ms, environment 3ms, prepare 1.52s)
+
+
+> nixshield-frontend@1.0.0 test
+> vitest run
+
+
+ RUN  v3.2.7 /home/swaroop/LINUX HARDNER/NixShield/frontend
+
+ ✓ src/test/permissionsPage.test.jsx (1 test) 163ms
+ ✓ src/test/settingsPage.test.jsx (1 test) 129ms
+ ✓ src/test/historyPage.test.jsx (1 test) 192ms
+ ✓ src/test/usersPage.test.jsx (1 test) 195ms
+ ✓ src/test/sshPage.test.jsx (1 test) 241ms
+ ✓ src/test/reportsPage.test.jsx (1 test) 225ms
+ ✓ src/test/findingsPage.test.jsx (1 test) 231ms
+ ✓ src/test/firewallPage.test.jsx (1 test) 241ms
+ ✓ src/test/overviewPage.test.jsx (1 test) 225ms
+
+ Test Files  9 passed (9)
+      Tests  9 passed (9)
+   Start at  22:29:26
+   Duration  1.65s (transform 619ms, setup 1.08s, collect 2.38s, tests 1.84s, environment 5.01s, prepare 1.01s)
+

@@ -10,6 +10,7 @@ const ALLOWED = new Map([
   ['ip6tables', ['/usr/sbin/ip6tables', '/sbin/ip6tables']],
   ['ss', ['/usr/bin/ss', '/bin/ss', '/usr/sbin/ss', '/sbin/ss']],
   ['dpkg-query', ['/usr/bin/dpkg-query', '/bin/dpkg-query']],
+  ['findmnt', ['/usr/bin/findmnt', '/bin/findmnt', '/usr/sbin/findmnt', '/sbin/findmnt']],
 ]);
 
 const ARG_PATTERN = /^[\w./:=@,-]+$/;

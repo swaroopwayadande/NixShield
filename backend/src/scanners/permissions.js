@@ -10,6 +10,10 @@ const REFERENCE = 'https://www.cisecurity.org/benchmark/distribution_independent
 // are deliberately never walked, including /dev/shm which sits under /dev.
 const TEMP_DIRS = ['/tmp', '/var/tmp', '/dev/shm'];
 
+// Only these distribution IDs are treated as Debian-family. Everything else
+// stays 'other' so that mount-option checks never assume a vendor default.
+const DEBIAN_IDS = new Set(['debian', 'ubuntu', 'kali', 'parrot']);
+
 const EXPECTED_SUID = new Set([
   'sudo',
   'su',
@@ -126,6 +130,61 @@ async function inspectPackage(run, fullPath, cache) {
   return info;
 }
 
+// Reads only the distribution identifier from /etc/os-release. An unreadable
+// or missing file leaves the family as 'other' rather than guessing.
+async function readDistribution(fsImpl) {
+  let text = '';
+  try {
+    text = await fsImpl.readFile('/etc/os-release', 'utf8');
+  } catch {
+    return { id: 'unknown', family: 'other' };
+  }
+  const values = {};
+  for (const raw of String(text || '').split('\n')) {
+    const line = raw.trim();
+    if (!line || line.startsWith('#')) continue;
+    const index = line.indexOf('=');
+    if (index === -1) continue;
+    let value = line.slice(index + 1).trim();
+    if (
+      (value.startsWith('"') && value.endsWith('"')) ||
+      (value.startsWith("'") && value.endsWith("'"))
+    ) {
+      value = value.slice(1, -1);
+    }
+    values[line.slice(0, index)] = value;
+  }
+  const id = String(values.ID || 'unknown').toLowerCase() || 'unknown';
+  return { id, family: DEBIAN_IDS.has(id) ? 'debian' : 'other' };
+}
+
+// The only command used here is findmnt with a fixed, allow-listed argument
+// shape. Symlinked temporary paths are never queried or followed.
+async function collectMountOptions(run, tempDirs) {
+  const mounts = [];
+  for (const dir of tempDirs || []) {
+    if (!dir || dir.exists === false || dir.symlink || typeof dir.path !== 'string') continue;
+    if (typeof run !== 'function') {
+      mounts.push({ path: dir.path, availability: 'unavailable', options: [] });
+      continue;
+    }
+    try {
+      const result = await run('findmnt', ['-T', dir.path, '-o', 'OPTIONS', '-n']);
+      const availability = result?.availability || 'unavailable';
+      const text = availability === 'ok' ? String(result.stdout || '') : '';
+      const firstLine = text.split(/\r?\n/).find((line) => line.trim()) || '';
+      const options = firstLine
+        .split(',')
+        .map((option) => option.trim())
+        .filter(Boolean);
+      mounts.push({ path: dir.path, availability, options });
+    } catch {
+      mounts.push({ path: dir.path, availability: 'error', options: [] });
+    }
+  }
+  return mounts;
+}
+
 export async function auditPermissions({
   run,
   sensitivePaths = ['/etc/ssh', '/etc/sudoers.d'],
@@ -155,11 +214,14 @@ export async function auditPermissions({
   const packageCache = new Map();
 
   // Facts are collected for the pure check engine. They contain metadata
-  // only: no file contents, hashes, or contents of command output.
+  // only: no file contents, hashes, or raw command output. Mount data holds
+  // path, availability, and option names only.
   const facts = {
     sensitiveFiles: [],
     suidBinaries: [],
     tempDirs: [],
+    distribution: { id: 'unknown', family: 'other' },
+    mounts: [],
     worldWritablePaths: [],
     symlinks: [],
     baseline: { suid: 0, sgid: 0 },
@@ -389,6 +451,9 @@ export async function auditPermissions({
     }
   }
 
+  facts.distribution = await readDistribution(fsImpl);
+  facts.mounts = await collectMountOptions(run, facts.tempDirs);
+
   facts.scan.visited = state.seen;
   facts.scan.truncated = state.truncated;
   facts.scan.deniedCount = state.denied.length;
@@ -427,6 +492,12 @@ export async function auditPermissions({
         path: item.path,
         sticky: Boolean(item.sticky),
         error: item.error || null,
+      })),
+      distribution: { ...facts.distribution },
+      mounts: facts.mounts.map((item) => ({
+        path: item.path,
+        availability: item.availability,
+        options: [...item.options],
       })),
     },
   };

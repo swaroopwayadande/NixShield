@@ -134,7 +134,10 @@ not enable a module: scheduling comes from `AUDIT_MODULES`, which now defaults t
 | — | — | **UNIQUE(`scan_id`, `check_key`)** | One row per check per scan |
 
 Note the two severity vocabularies: findings use `INFORMATIONAL`; checks use `INFO`. See
-[07 — Findings and Severity](07_FINDINGS_AND_SEVERITY.md).
+[07 — Findings and Severity](07_FINDINGS_AND_SEVERITY.md). A permissions scan now stores 11
+`check_key` values, including `PERM-011`; its evidence contains mount path, availability, and
+option names only. For the live scan captured in `report/evidence/scan.json`, that row is
+`SKIPPED` at `INFO` severity because the Parrot host uses Debian-family defaults.
 
 ### `application_settings`
 

@@ -23,7 +23,7 @@ Read these documents in order:
 5. [05 — SSH Security Auditor](05_SSH_AUDITOR.md) — understand the 14 SSH checks.
 6. [06 — Firewall Security Auditor](06_FIREWALL_AUDITOR.md) — understand the 8 firewall checks.
 7. [20 — User & Privilege Auditor](20_USER_AUDITOR.md) — understand the 12 account checks.
-8. [21 — File Permissions Auditor](21_FILE_PERMISSIONS_AUDITOR.md) — understand the 10 permission checks.
+8. [21 — File Permissions Auditor](21_FILE_PERMISSIONS_AUDITOR.md) — understand the 11 permission checks.
 9. [07 — Findings and Severity](07_FINDINGS_AND_SEVERITY.md) — read audit results.
 10. [08 — Security Scoring](08_SECURITY_SCORING.md) — understand the scores.
 11. [15 — Testing and Verification](15_TESTING_AND_VERIFICATION.md) — verify the project works.
@@ -47,7 +47,7 @@ Read these documents in order:
 | [05 — SSH Security Auditor](05_SSH_AUDITOR.md) | SSH fundamentals and all 14 SSH checks |
 | [06 — Firewall Security Auditor](06_FIREWALL_AUDITOR.md) | Firewall fundamentals and all 8 firewall checks |
 | [20 — User & Privilege Auditor](20_USER_AUDITOR.md) | Account fundamentals, privacy guarantees, and all 12 user checks |
-| [21 — File Permissions Auditor](21_FILE_PERMISSIONS_AUDITOR.md) | Permission fundamentals, false-positive handling, and all 10 permission checks |
+| [21 — File Permissions Auditor](21_FILE_PERMISSIONS_AUDITOR.md) | Permission fundamentals, false-positive handling, and all 11 permission checks |
 | [07 — Findings and Severity](07_FINDINGS_AND_SEVERITY.md) | Finding fields, severity levels, and result statuses |
 | [08 — Security Scoring](08_SECURITY_SCORING.md) | Exact scoring formulas and worked examples |
 | [19 — End-to-End Execution](19_END_TO_END_EXECUTION.md) | What happens internally when you click Run Audit |
@@ -90,6 +90,8 @@ Read these documents in order:
 - [Setup notes](../SETUP.md)
 - [Verification scenario matrix](../VERIFICATION.md)
 - [Project reports](../../report/README.md)
+- [Captured test output](../../report/evidence/npm-test.txt), [build output](../../report/evidence/npm-build.txt),
+  [scan JSON](../../report/evidence/scan.json), and [live summary](../../report/evidence/live-summary.txt)
 
 ---
 
@@ -99,5 +101,7 @@ All 21 numbered documents and the four additional reference documents are listed
 including this index). Each document is written against the actual source code in this repository;
 implementation details, endpoints, check IDs, and formulas are verified rather than assumed.
 
-The four active modules contribute 44 stable checks in total: SSH-001–SSH-014 (14),
-FW-001–FW-008 (8), USR-001–USR-012 (12), and PERM-001–PERM-010 (10).
+The four active modules contribute 45 stable checks in total: SSH-001–SSH-014 (14),
+FW-001–FW-008 (8), USR-001–USR-012 (12), and PERM-001–PERM-011 (11). The API still exposes
+27 routes. The captured verification output records 90 backend tests in 12 files, 9 frontend
+tests in 9 files, and a successful production build.

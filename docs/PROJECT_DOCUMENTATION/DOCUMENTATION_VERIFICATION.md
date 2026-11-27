@@ -3,7 +3,7 @@
 | Section | Topic |
 | --- | --- |
 | 1 | Scope and honesty statement |
-| 2 | Documents created and verified |
+| 2 | Documents present and updated |
 | 3 | Source files inspected |
 | 4 | API endpoints verified |
 | 5 | Audit checks documented |
@@ -13,123 +13,109 @@
 | 9 | Known documentation limitations |
 | 10 | Conclusion |
 
-This report is a point-in-time audit of the NixShield documentation package in
-`docs/PROJECT_DOCUMENTATION/`. It was compiled on **27 November 2026** after reading the repository
-source and running the test suites.
+This is a point-in-time audit of `docs/PROJECT_DOCUMENTATION/` and the two project reports. The
+original audit was compiled on 27 November 2026; this revision was made the same day after the
+**User & Privilege** and **File Permissions** modules were implemented and again after the
+`PERM-011` mount-option check was added. Source and captured evidence were read before any
+documentation was changed.
 
 ---
 
 ## 1. Scope and honesty statement
 
-This audit was performed by the author of six specific files only:
+This revision updated `README.md`, `docs/ARCHITECTURE.md`, `docs/SETUP.md`, `docs/VERIFICATION.md`,
+`docs/PROJECT_DOCUMENTATION/INDEX.md`, documents `01`, `07`, `08`, `09`, `10`, `11`, `13`, `15`,
+`17`, `21`, `GLOSSARY.md`, `QUICK_REFERENCE.md`, this verification report,
+`report/FINAL_REPORT.md`, `report/VULNERABILITY_DETECTION.md`, and `report/FINAL_VERIFICATION.md`.
+The captured evidence files in `report/evidence/` were read but not modified.
 
-- [18 — Beginner Guide](18_BEGINNER_GUIDE.md)
-- [19 — End-to-End Execution](19_END_TO_END_EXECUTION.md)
-- [GLOSSARY](GLOSSARY.md)
-- [QUICK_REFERENCE](QUICK_REFERENCE.md)
-- [CONTRIBUTING](CONTRIBUTING.md)
-- This report, [DOCUMENTATION_VERIFICATION](DOCUMENTATION_VERIFICATION.md)
+> **Honesty note:** numbered documents not in this revision's scope (`02`, `03`, `04`, `05`, `06`,
+> `12`, `14`, `16`, `18`, and `19`) were checked for file existence and link targets but were
+> **not line-audited again**. They may still describe earlier counts. In particular,
+> `18_BEGINNER_GUIDE.md` was written when only SSH and firewall existed and may still list 22
+> checks. No claim below says every older file was re-verified sentence by sentence.
 
-> **Parallel-work caveat:** at the time this audit began, other agents were still writing the
-> remaining numbered documents. The status table in section 2 reflects the files that actually
-> existed when the final check was run. If a file is marked "present", it existed on disk at that
-> moment; a file marked "expected" had not yet appeared. No file outside the six listed above was
-> edited by this agent — notably `INDEX.md` and `README.md` were left untouched.
+Application source, package files, the database, frontend source, manifests, git state, and remotes
+were not edited. No code was changed and nothing was pushed. The evidence files were captured by a
+separate verification run and only read here.
 
-Everything factual in the six authored files was checked against the repository. Illustrative
-examples (scores, evidence snippets, output samples) are explicitly labelled as such in the
-documents.
+Everything stated here was checked against source and captured output: module constants, all four
+scan engines, all four check engines, the route table, `backend/tests/checkScoring.test.js`, and
+`report/evidence/{npm-test,npm-build,live-summary,scan}`. Illustrative examples in the documentation
+are labelled as such.
 
 ---
 
-## 2. Documents created and verified
+## 2. Documents present and updated
 
-### Numbered documents (19 expected)
+A directory listing shows **26 Markdown files** in `docs/PROJECT_DOCUMENTATION/`: 21 numbered
+documents, 4 additional reference documents, and the index.
 
-| # | File | Expected title / topic | Status at final check |
+### Numbered documents (21 present)
+
+| # | File | Topic | Revision status |
 | --- | --- | --- | --- |
-| 01 | [01_PROJECT_OVERVIEW.md](01_PROJECT_OVERVIEW.md) | Project overview | Present |
-| 02 | [02_SYSTEM_ARCHITECTURE.md](02_SYSTEM_ARCHITECTURE.md) | System architecture | Present |
-| 03 | [03_PROJECT_STRUCTURE.md](03_PROJECT_STRUCTURE.md) | Project structure | Present |
-| 04 | [04_LINUX_FUNDAMENTALS.md](04_LINUX_FUNDAMENTALS.md) | Linux fundamentals | Present (pre-existing) |
-| 05 | [05_SSH_AUDITOR.md](05_SSH_AUDITOR.md) | SSH auditor | Present (pre-existing) |
-| 06 | [06_FIREWALL_AUDITOR.md](06_FIREWALL_AUDITOR.md) | Firewall auditor | Present |
-| 07 | [07_FINDINGS_AND_SEVERITY.md](07_FINDINGS_AND_SEVERITY.md) | Findings and severity | Present |
-| 08 | [08_SECURITY_SCORING.md](08_SECURITY_SCORING.md) | Scoring | Present |
-| 09 | [09_BACKEND_AND_API.md](09_BACKEND_AND_API.md) | Backend and API | Present |
-| 10 | [10_DATABASE_AND_HISTORY.md](10_DATABASE_AND_HISTORY.md) | Database and history | Present |
-| 11 | [11_FRONTEND_AND_UI.md](11_FRONTEND_AND_UI.md) | Frontend and UI | Present |
-| 12 | [12_REPORT_GENERATION.md](12_REPORT_GENERATION.md) | Reports | Present |
-| 13 | [13_SECURITY_ENGINEERING.md](13_SECURITY_ENGINEERING.md) | Security engineering | Present |
-| 14 | [14_INSTALLATION_AND_SETUP.md](14_INSTALLATION_AND_SETUP.md) | Installation | Present |
-| 15 | [15_TESTING_AND_VERIFICATION.md](15_TESTING_AND_VERIFICATION.md) | Testing | Present |
-| 16 | [16_TROUBLESHOOTING.md](16_TROUBLESHOOTING.md) | Troubleshooting | Present |
-| 17 | [17_LIMITATIONS_AND_ROADMAP.md](17_LIMITATIONS_AND_ROADMAP.md) | Limitations and roadmap | Present |
-| 18 | [18_BEGINNER_GUIDE.md](18_BEGINNER_GUIDE.md) | Complete beginner guide | Present — authored and verified by this audit |
-| 19 | [19_END_TO_END_EXECUTION.md](19_END_TO_END_EXECUTION.md) | End-to-end execution | Present — authored and verified by this audit |
+| 01 | [01_PROJECT_OVERVIEW.md](01_PROJECT_OVERVIEW.md) | Project overview | Updated to four modules and 45 checks |
+| 02 | [02_SYSTEM_ARCHITECTURE.md](02_SYSTEM_ARCHITECTURE.md) | System architecture | Present; not re-audited in this revision |
+| 03 | [03_PROJECT_STRUCTURE.md](03_PROJECT_STRUCTURE.md) | Project structure | Present; not re-audited in this revision |
+| 04 | [04_LINUX_FUNDAMENTALS.md](04_LINUX_FUNDAMENTALS.md) | Linux fundamentals | Present; not re-audited in this revision |
+| 05 | [05_SSH_AUDITOR.md](05_SSH_AUDITOR.md) | SSH auditor (14 checks) | Present; not re-audited in this revision |
+| 06 | [06_FIREWALL_AUDITOR.md](06_FIREWALL_AUDITOR.md) | Firewall auditor (8 checks) | Present; not re-audited in this revision |
+| 07 | [07_FINDINGS_AND_SEVERITY.md](07_FINDINGS_AND_SEVERITY.md) | Findings and severity | Updated with four engines and two examples |
+| 08 | [08_SECURITY_SCORING.md](08_SECURITY_SCORING.md) | Scoring | Updated with the two new check factories |
+| 09 | [09_BACKEND_AND_API.md](09_BACKEND_AND_API.md) | Backend and API | Updated to 27 routes |
+| 10 | [10_DATABASE_AND_HISTORY.md](10_DATABASE_AND_HISTORY.md) | Database and history | Updated default module scope |
+| 11 | [11_FRONTEND_AND_UI.md](11_FRONTEND_AND_UI.md) | Frontend and UI | Updated to nine pages and four API helpers |
+| 12 | [12_REPORT_GENERATION.md](12_REPORT_GENERATION.md) | Reports | Present; not re-audited in this revision |
+| 13 | [13_SECURITY_ENGINEERING.md](13_SECURITY_ENGINEERING.md) | Security engineering | Updated for `dpkg-query` and new safeguards |
+| 14 | [14_INSTALLATION_AND_SETUP.md](14_INSTALLATION_AND_SETUP.md) | Installation | Present; not re-audited in this revision |
+| 15 | [15_TESTING_AND_VERIFICATION.md](15_TESTING_AND_VERIFICATION.md) | Testing | Updated to 90 + 9 tests |
+| 16 | [16_TROUBLESHOOTING.md](16_TROUBLESHOOTING.md) | Troubleshooting | Present; not re-audited in this revision |
+| 17 | [17_LIMITATIONS_AND_ROADMAP.md](17_LIMITATIONS_AND_ROADMAP.md) | Limitations and roadmap | Updated for four active modules |
+| 18 | [18_BEGINNER_GUIDE.md](18_BEGINNER_GUIDE.md) | Complete beginner guide | Present; not re-audited in this revision |
+| 19 | [19_END_TO_END_EXECUTION.md](19_END_TO_END_EXECUTION.md) | End-to-end execution | Updated with users/permissions trace |
+| 20 | [20_USER_AUDITOR.md](20_USER_AUDITOR.md) | User & Privilege auditor | **New** — 12 checks, flowchart, privacy guarantees |
+| 21 | [21_FILE_PERMISSIONS_AUDITOR.md](21_FILE_PERMISSIONS_AUDITOR.md) | File Permissions auditor | Updated to 11 checks, flowchart, false-positive rules, advisory mount options |
 
-### Additional reference documents (4 expected)
+### Additional reference documents (4 present)
 
-| File | Purpose | Status at final check |
+| File | Purpose | Revision status |
 | --- | --- | --- |
-| [GLOSSARY.md](GLOSSARY.md) | 80+ beginner-friendly terms | Present — authored and verified by this audit (211 bold term entries found) |
-| [QUICK_REFERENCE.md](QUICK_REFERENCE.md) | Commands, endpoints, files, checks, statuses | Present — authored and verified by this audit |
-| [CONTRIBUTING.md](CONTRIBUTING.md) | Development and contribution guide | Present — authored and verified by this audit |
-| [DOCUMENTATION_VERIFICATION.md](DOCUMENTATION_VERIFICATION.md) | This audit report | Present — authored by this audit |
+| [GLOSSARY.md](GLOSSARY.md) | Beginner-friendly term definitions; 232 bold term rows | Updated with account, permission, and mount-option terms |
+| [QUICK_REFERENCE.md](QUICK_REFERENCE.md) | Commands, endpoints, files, checks, statuses | Updated to 27 routes and 45 checks |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | Development and contribution guide | Present; not re-audited in this revision |
+| [DOCUMENTATION_VERIFICATION.md](DOCUMENTATION_VERIFICATION.md) | This audit report | Rewritten for the four-module release |
 
-The documentation index [INDEX.md](INDEX.md) also exists and was **not edited**. A directory
-listing at final check showed 23 Markdown files: 19 numbered documents, 4 additional references,
-and the index.
+[INDEX.md](INDEX.md) also exists and was updated with the two new documents and the four-module
+count.
 
 ---
 
 ## 3. Source files inspected
 
-### Backend source (24 files read directly)
+The following files were read directly for this revision (or re-read from the earlier audit):
 
 | Area | Files |
 | --- | --- |
-| Entry / app | `backend/src/app.js`, `backend/src/server.js`, `backend/src/cli.js` |
-| Configuration | `backend/src/config/index.js`, `backend/src/constants.js` |
-| Routes / validation | `backend/src/routes/api.js`, `backend/src/routes/schemas.js`, `backend/src/middleware/validate.js` |
-| Middleware | `backend/src/middleware/errorHandler.js`, `backend/src/middleware/localhost.js` |
-| Controller | `backend/src/controllers/apiController.js` |
-| Services | `backend/src/services/scanService.js`, `backend/src/services/systemService.js`, `backend/src/services/reportService.js` |
-| Scanners | `backend/src/scanners/ssh.js`, `backend/src/scanners/firewall.js` |
-| Check engines | `backend/src/modules/ssh/sshChecks.js`, `backend/src/modules/firewall/firewallChecks.js` |
-| Utilities | `backend/src/utils/command.js`, `backend/src/utils/scoring.js`, `backend/src/utils/checks.js`, `backend/src/utils/findings.js`, `backend/src/utils/response.js` |
-| Database | `backend/src/database/db.js` |
+| Module registry and config | `backend/src/constants.js`, `backend/src/config/index.js` |
+| Routes and validation | `backend/src/routes/api.js`, `backend/src/routes/schemas.js` |
+| Controller and services | `backend/src/controllers/apiController.js`, `backend/src/services/scanService.js` |
+| Scanners | `backend/src/scanners/ssh.js`, `backend/src/scanners/firewall.js`, `backend/src/scanners/users.js`, `backend/src/scanners/permissions.js`, `backend/src/scanners/index.js` |
+| Check engines | `backend/src/modules/ssh/sshChecks.js`, `backend/src/modules/firewall/firewallChecks.js`, `backend/src/modules/users/userChecks.js`, `backend/src/modules/permissions/permissionChecks.js` |
+| Utilities | `backend/src/utils/command.js`, `backend/src/utils/checks.js`, `backend/src/utils/scoring.js`, `backend/src/utils/paths.js`, `backend/src/utils/accounts.js`, `backend/src/utils/findings.js`, `backend/src/utils/response.js` |
+| Middleware and database | `backend/src/middleware/localhost.js`, `backend/src/middleware/errorHandler.js`, `backend/src/database/db.js` |
+| Frontend | `frontend/src/App.jsx`, `frontend/src/layouts/AppShell.jsx`, `frontend/src/services/api.js`, `frontend/src/pages/OverviewPage.jsx`, `frontend/src/pages/UsersPage.jsx`, `frontend/src/pages/PermissionsPage.jsx` |
+| Tests run | `backend/tests/*.test.js` (12 files, including `checkScoring.test.js`), `frontend/src/test/*.test.jsx` (9 files) |
 
-### Frontend source (8 files read directly)
-
-`frontend/src/App.jsx`, `frontend/src/layouts/AppShell.jsx`, `frontend/src/services/api.js`,
-`frontend/src/pages/OverviewPage.jsx`, `frontend/src/pages/SshPage.jsx`,
-`frontend/src/pages/FirewallPage.jsx`, `frontend/src/pages/HistoryPage.jsx`,
-`frontend/src/pages/ReportsPage.jsx`.
-
-### Root, manifests, and existing documentation (11 files read directly)
-
-`README.md`, `report/FINAL_REPORT.md`, `run.sh`, `package.json`, `backend/package.json`,
-`frontend/package.json`, `scripts/dev.js`, `.env.example`,
-`docs/PROJECT_DOCUMENTATION/INDEX.md`, `docs/PROJECT_DOCUMENTATION/04_LINUX_FUNDAMENTALS.md`,
-`docs/PROJECT_DOCUMENTATION/05_SSH_AUDITOR.md`.
-
-### Test files executed (16 files)
-
-Backend: `api.test.js`, `firewallChecks.test.js`, `firewall.test.js`, `permissions.test.js`,
-`safety.test.js`, `scoring.test.js`, `sshChecks.test.js`, `ssh.test.js`, `users.test.js`.
-Frontend: `findingsPage.test.jsx`, `firewallPage.test.jsx`, `historyPage.test.jsx`,
-`overviewPage.test.jsx`, `reportsPage.test.jsx`, `settingsPage.test.jsx`, `sshPage.test.jsx`.
-
-**Total directly read:** 43 files. A full repository file listing was also inspected; files not
-read are not claimed as verified in this report.
+Files not named here were not claimed as newly inspected in this revision.
 
 ---
 
 ## 4. API endpoints verified
 
-All **23 routes** were read from `backend/src/routes/api.js` (lines 18–40) and cross-checked
-against the endpoint table in `README.md` and `report/FINAL_REPORT.md`.
+All **27 routes** were read from `backend/src/routes/api.js`, with four new ones inserted after the
+firewall run endpoint. Because `/system` and `/system/info` share a handler, there are 26 distinct
+method-and-path pairs.
 
 | # | Method | Endpoint |
 | --- | --- | --- |
@@ -142,133 +128,145 @@ against the endpoint table in `README.md` and `report/FINAL_REPORT.md`.
 | 7 | POST | `/api/audit/run/ssh` |
 | 8 | GET | `/api/audit/firewall` |
 | 9 | POST | `/api/audit/run/firewall` |
-| 10 | POST | `/api/scans` |
-| 11 | GET | `/api/scans` |
-| 12 | GET | `/api/scans/:id` |
-| 13 | GET | `/api/history` |
-| 14 | GET | `/api/history/compare` |
-| 15 | DELETE | `/api/history/:id` |
-| 16 | GET | `/api/settings` |
-| 17 | GET | `/api/findings` |
-| 18 | GET | `/api/findings/:id` |
-| 19 | PATCH | `/api/findings/:id/status` |
-| 20 | GET | `/api/reports/:id/json` |
-| 21 | GET | `/api/reports/:id/html` |
-| 22 | GET | `/api/reports/:id/csv` |
-| 23 | GET | `/api/reports/:id/pdf` |
+| 10 | GET | `/api/audit/users` |
+| 11 | POST | `/api/audit/run/users` |
+| 12 | GET | `/api/audit/permissions` |
+| 13 | POST | `/api/audit/run/permissions` |
+| 14 | POST | `/api/scans` |
+| 15 | GET | `/api/scans` |
+| 16 | GET | `/api/scans/:id` |
+| 17 | GET | `/api/history` |
+| 18 | GET | `/api/history/compare` |
+| 19 | DELETE | `/api/history/:id` |
+| 20 | GET | `/api/settings` |
+| 21 | GET | `/api/findings` |
+| 22 | GET | `/api/findings/:id` |
+| 23 | PATCH | `/api/findings/:id/status` |
+| 24 | GET | `/api/reports/:id/json` |
+| 25 | GET | `/api/reports/:id/html` |
+| 26 | GET | `/api/reports/:id/csv` |
+| 27 | GET | `/api/reports/:id/pdf` |
 
-Response-shape facts also verified:
+Response-shape facts re-verified:
 
-- Normal JSON: `{ success: true, data }` from `backend/src/utils/response.js`.
-- Errors: `{ success: false, error: { message, code, details } }` from
-  `backend/src/middleware/errorHandler.js`.
-- CORS rejection: HTTP `403` with `success: false` in `backend/src/app.js`.
-- Loopback rejection: HTTP `403` with only an `error` object (no `success` key) in
-  `backend/src/middleware/localhost.js`.
-- Report exceptions: JSON returns the report document; CSV/HTML/PDF return native content types
-  (`backend/src/controllers/apiController.js`).
+- Every run endpoint calls `scans.runScan()` for **all enabled modules** and returns the named
+  module's `scan`, `checks`, and `summary` plus the full scan under `run`.
+- The two new GET endpoints return `module`, `scan`, `checks`, `summary`, and `system`, with
+  `scan: null` when no completed scan contains that module's checks.
+- Normal JSON uses `{ success: true, data }`; the loopback guard returns HTTP 403 with only an
+  `error` object, while the CORS guard includes `success: false`.
 
 ---
 
 ## 5. Audit checks documented
 
-Every ID below was read from the check engine source and appears in at least one of the authored
-documents (all 22 appear in full in [18 — Beginner Guide](18_BEGINNER_GUIDE.md) and
-[QUICK_REFERENCE](QUICK_REFERENCE.md)).
+**45 stable checks** were read from the four check engines: 14 SSH + 8 firewall + 12 users + 11
+permissions. The two module documents list every new ID with objective, status conditions, evidence,
+and remediation; `QUICK_REFERENCE` also includes condensed tables for all four modules. The live
+captured scan in `report/evidence/scan.json` stores 45 checks (14 + 8 + 12 + 11), matching the
+engines.
 
-### SSH — 14 checks from `backend/src/modules/ssh/sshChecks.js`
-
-| IDs | Topic |
-| --- | --- |
-| SSH-001 | OpenSSH server installation status |
-| SSH-002 | SSH service running status |
-| SSH-003 | PermitRootLogin |
-| SSH-004 | PasswordAuthentication |
-| SSH-005 | PubkeyAuthentication |
-| SSH-006 | PermitEmptyPasswords |
-| SSH-007 | X11Forwarding |
-| SSH-008 | MaxAuthTries |
-| SSH-009 | LoginGraceTime |
-| SSH-010 | Configuration file permissions |
-| SSH-011 | Configuration file ownership |
-| SSH-012 | Cryptographic algorithm inspection |
-| SSH-013 | Insecure SSH configuration directives |
-| SSH-014 | Effective SSH configuration validation (`sshd -t`) |
-
-### Firewall — 8 checks from `backend/src/modules/firewall/firewallChecks.js`
+### SSH — 14 checks (`backend/src/modules/ssh/sshChecks.js`)
 
 | IDs | Topic |
 | --- | --- |
-| FW-001 | Host firewall tools present |
-| FW-002 | Enforcing policy / implementation selected |
-| FW-003 | Default inbound policy |
-| FW-004 | Unrestricted inbound accept rules |
-| FW-005 | IPv6 inbound policy |
-| FW-006 | Firewall policy readability |
-| FW-007 | Default outbound policy |
-| FW-008 | Listening sockets from `ss -tulpen` |
+| SSH-001–SSH-014 | Installation, service state, authentication directives, file mode/ownership, cryptography, insecure directives, and `sshd -t` validation |
 
-Stable-ID coverage was checked programmatically: `18_BEGINNER_GUIDE.md` and `QUICK_REFERENCE.md`
-each contain all 14 SSH IDs and all 8 firewall IDs. [19 — End-to-End Execution](19_END_TO_END_EXECUTION.md)
-uses representative IDs (`SSH-001`, `SSH-014`, `FW-001`, `FW-008`) because it traces the pipeline
-rather than listing every check. [CONTRIBUTING](CONTRIBUTING.md) proposes `SSH-015` / `FW-009` only
-as **future** IDs and labels them as proposals.
+### Firewall — 8 checks (`backend/src/modules/firewall/firewallChecks.js`)
+
+| IDs | Topic |
+| --- | --- |
+| FW-001–FW-008 | Tools, enforcing implementation, inbound policy, unrestricted accepts, IPv6, readability, outbound policy, and listening sockets |
+
+### Users — 12 checks (`backend/src/modules/users/userChecks.js`)
+
+| ID | Title |
+| --- | --- |
+| USR-001 | Account databases readable |
+| USR-002 | UID 0 accounts |
+| USR-003 | Duplicate UIDs |
+| USR-004 | Administrative group membership |
+| USR-005 | System accounts in administrative groups |
+| USR-006 | Interactive shells on system accounts |
+| USR-007 | Empty password fields |
+| USR-008 | Password hashes stored in passwd |
+| USR-009 | Sudoers configuration present and readable |
+| USR-010 | NOPASSWD privileges in sudoers |
+| USR-011 | Password aging policy on interactive accounts |
+| USR-012 | Unusual account indicators |
+
+### Permissions — 11 checks (`backend/src/modules/permissions/permissionChecks.js`)
+
+| ID | Title |
+| --- | --- |
+| PERM-001 | Sensitive file ownership and mode |
+| PERM-002 | Shadow and gshadow restrictive permissions |
+| PERM-003 | sudoers and sudoers.d permissions |
+| PERM-004 | SSH host keys, private keys and authorized_keys permissions |
+| PERM-005 | SUID/SGID baseline and unexpected privileged binaries |
+| PERM-006 | World-writable or writable SUID/SGID binaries |
+| PERM-007 | World-writable temporary directories have a sticky bit |
+| PERM-008 | Unexpected world-writable directories and files |
+| PERM-009 | Symlinks on sensitive paths are handled safely |
+| PERM-010 | Package ownership verification and bounded scan completeness |
+| PERM-011 | Mount options for shared temporary filesystems (advisory; Debian-family defaults are `SKIPPED`/INFO, not a failure) |
+
+Stable-ID coverage was checked programmatically for the source engines (14 + 8 + 12 + 11 unique
+IDs). This revision did **not** re-count IDs inside `18_BEGINNER_GUIDE.md`; that older guide may
+still present only the original 22.
 
 ---
 
 ## 6. Diagrams created
 
-Across the 23 Markdown files present at final check, **27 Mermaid diagram blocks** were counted.
-The diagrams authored by this audit are:
-
-| File | Diagrams | Description |
-| --- | --- | --- |
-| [19 — End-to-End Execution](19_END_TO_END_EXECUTION.md) | 3 | One 15-stage flowchart; one SSH sequence diagram; one firewall sequence diagram |
-| [CONTRIBUTING](CONTRIBUTING.md) | 2 | Repository data-flow flowchart; add-a-check decision flowchart |
-| [18 — Beginner Guide](18_BEGINNER_GUIDE.md), [GLOSSARY](GLOSSARY.md), [QUICK_REFERENCE](QUICK_REFERENCE.md), [DOCUMENTATION_VERIFICATION](DOCUMENTATION_VERIFICATION.md) | 0 | Tabular/prose presentation by design |
-
-The two sequence diagrams in document 19 are separate diagrams with distinct participants and
-stages for SSH and firewall, as required. Diagrams in documents 01–17 were authored by other
-agents and were counted, not individually re-verified here.
+A repository-wide count found **29 Mermaid blocks** across the 26 documents. The two new module
+documents each add one `flowchart TD` describing their own pipeline. Earlier diagrams counted but
+not individually re-verified in this revision include the end-to-end flowcharts and sequence
+diagrams in document 19, the diagrams in document 09, and the architecture diagrams in documents
+01–10.
 
 ---
 
 ## 7. Internal links validated
 
-A script parsed Markdown inline link targets in all 23 documents, skipped external HTTP links and
-pure anchors, and resolved each relative target against the documentation directory.
+Relative Markdown links in `docs/PROJECT_DOCUMENTATION/` were resolved against that directory;
+external HTTP links and pure anchors were skipped.
 
 | Check | Result |
 | --- | --- |
-| Files scanned | 24 Markdown files (19 numbered + 4 reference documents + `INDEX.md`) |
-| Links in the pre-existing authored files | 65 total |
-| Broken links in the complete documentation set | 0 |
-| Remaining image links | None; screenshot filenames appear only as plain text in placement tables |
+| Markdown files in the directory | 26 |
+| Broken relative links after edits | 0 |
+| Images embedded | None; screenshot names remain plain-text placement slots |
+| New links added | INDEX, 01, 07, 08, 10, 11, 13, 15, 17, GLOSSARY, QUICK_REFERENCE, both module docs, and evidence-file references in 15 and 21 |
 
-Two additional links (`INDEX.md` → `DOCUMENTATION_VERIFICATION.md` and
-`QUICK_REFERENCE.md` → `DOCUMENTATION_VERIFICATION.md`) were temporarily unresolved while this
-report was being written; they resolve now that the file exists.
-
-Two apparent link issues in `11_FRONTEND_AND_UI.md` were code-span examples
-(`assets/11-overview.png` and an empty image placeholder), not rendered links.
-They were rewritten as plain text during the final audit so automated link
-checkers also report zero broken targets.
+Links to files outside the documentation directory (`README.md`, `docs/ARCHITECTURE.md`,
+`docs/SETUP.md`, `docs/VERIFICATION.md`, `report/`) were resolved against the repository root. The
+`report/evidence/` links added in this revision point to `npm-test.txt`, `npm-build.txt`,
+`scan.json`, and `live-summary.txt`, all of which exist.
 
 ---
 
 ## 8. Test and build verification
 
-`npm test` and `npm run build` were executed from the repository root on 27 November 2026
-as part of the final audit. Both succeeded.
+This documentation-only revision did not rerun the suites; it cites the captured run recorded in
+`report/evidence/npm-test.txt` and `report/evidence/npm-build.txt`:
 
-| Suite | Files | Tests | Result |
-| --- | --- | --- | --- |
-| Backend (Vitest) | 9 | 44 | Passed |
-| Frontend (Vitest) | 7 | 7 | Passed |
+| Suite | Files | Tests | Result | Evidence |
+| --- | --- | --- | --- | --- |
+| Backend (Vitest, node + Supertest) | 12 | 90 | Passed | `report/evidence/npm-test.txt` |
+| Frontend (Vitest, jsdom + Testing Library) | 9 | 9 | Passed | `report/evidence/npm-test.txt` |
+| Combined `npm test` | 21 | **99** | Passed | `report/evidence/npm-test.txt` |
+| Production build (`vite build`) | — | — | Succeeded | `report/evidence/npm-build.txt` |
 
-These numbers match the claims in `README.md` and `report/FINAL_REPORT.md`. Tests use fixtures;
-they do not replace real-host auditing. The production build also completes successfully with
-route-level lazy-loaded chunks.
+Per-file backend counts from the captured output: `firewallChecks` 8, `sshChecks` 8,
+`checkScoring` 8, `firewall` 5, `permissions` 4, `users` 3, `ssh` 5, `safety` 3,
+`permissionChecks` 26, `userChecks` 11, `scoring` 4, `api` 5. Every frontend file has one test.
+`checkScoring.test.js` verifies all six check statuses, zero deduction for `INFO`-severity
+`WARNING`, and clamping; it is the 12th backend test file.
+
+The captured build transformed 2304 modules and completed in 2.78 s with `UsersPage-*.js` and
+`PermissionsPage-*.js` chunks emitted. Tests use fixtures; they do not replace real-host auditing.
+Live results are captured in `report/evidence/live-summary.txt` and `report/evidence/scan.json`.
 
 ---
 
@@ -276,30 +274,30 @@ route-level lazy-loaded chunks.
 
 | Limitation | Detail |
 | --- | --- |
-| Final audit completed | All 24 documents existed and were link-checked when the final verification ran. |
-| Scope of verification | All documents were checked for existence, link targets, check IDs, endpoint names, and scoring formulas; module internals were traced to source by parallel inspectors. |
-| Corrected during final audit | Stale `~/nixshield` paths, the old "20 endpoints" count, an outdated "upcoming pages" statement, an `ssh -Q` claim, and two code-span placeholder links. |
-| Endpoint count wording | `report/FINAL_REPORT.md` now states 23 registered routes, matching `routes/api.js` and the README. |
-| 403 body wording | The prompt-level shorthand "CORS/loopback 403 without success field" is only half exact: the loopback guard omits `success`, while the CORS guard includes `success: false`. The docs state the precise behaviour. |
+| Older files not line-audited | Documents 02–06, 12, 14, 16, and 18 were not rewritten in this revision; stale counts may remain there. |
+| Frontend fixture wording | `overviewPage.test.jsx` and `settingsPage.test.jsx` still use two-module fixtures; the live app has four modules. |
+| Cosmetic page labels | SSH and Firewall headers still read `Module 1 of 2` / `Module 2 of 2` while the new pages read `Module 3 of 4` / `Module 4 of 4`. All routes work; only labels differ. |
+| README now in scope | `README.md` was updated in this revision to 45 checks, 11 permission checks, 90 backend tests, and the `findmnt` allow-list entry. |
+| Live verification is one host | On the development Parrot host: users 12 checks (7 pass, 1 warning, 4 errors), permissions 11 checks (8 pass, 2 warnings, 1 skipped). `PERM-011` is `SKIPPED`/INFO because Debian-family defaults omit `nosuid`/`nodev`; this is not a failure. No hashes appeared in responses. Evidence: `report/evidence/live-summary.txt` and `report/evidence/scan.json`. |
 | Heuristic scores | Scores are transparent rules of thumb, not certification or compliance results. |
-| Match blocks | `sshd -T` describes the default connection; individual `Match` branches are reported as a limitation, not expanded. |
-| Privileged evidence | Root-only firewall policy and SSH validation produce `ERROR`/partial results rather than passes. |
-| Disabled modules | User/privilege and permission engines remain disabled; documentation does not describe them as active. |
-| Illustrative content | Example outputs, scores, and evidence in the walkthrough are labelled illustrative and must not be read as real host data. |
-| Build not re-run | The production build was not re-executed during this audit. |
+| Bounded permission scan | `MAX_SCAN_FILES`/`SCAN_TIMEOUT_MS` cut off large trees; truncation is a `WARNING`, never a clean pass. |
+| Advisory mount options | `PERM-011` never enforces mount hardening; `noexec` is recorded but never a failure. On non-Debian families missing `nosuid`/`nodev` is `WARNING`/INFO, not a failure. |
+| Privileged evidence | Root-only shadow, sudoers, and firewall policy produce `ERROR`/partial results rather than passes. |
+| No commands rerun here | This documentation-only revision did not execute any command; all results are cited from the captured evidence files rather than from a new run. |
 
 ---
 
 ## 10. Conclusion
 
-The documentation package contains the expected 19 numbered documents and 4 additional reference
-documents, plus the index. The six files authored for this audit are source-verified: 23 API
-routes, 22 stable check IDs, both scoring formulas, all finding and check statuses, the fixed-path
-command allow-list, and the two click-to-render pipelines match the implementation. Internal links
-authored here all resolve. Remaining issues are limited to two out-of-scope links in another
-document and minor wording inconsistencies in pre-existing project reports, which are recorded
-above rather than silently changed.
+The documentation package contains **26 files**: 21 numbered documents, 4 reference documents, and
+the index. The release now covers **four active modules**, **45 stable check IDs** (including
+`PERM-011`), **27 registered API routes**, and **99 passing tests** (90 backend in 12 files,
+9 frontend in 9 files). The module documents are source-verified, including the hash-free user
+checks, the metadata-only and symlink-safe permission checks, the advisory mount-option review, and
+the honest false-positive rules. Supporting captures are in `report/evidence/`.
 
 For navigation, start at [INDEX](INDEX.md); for the guided tour use
 [18 — Beginner Guide](18_BEGINNER_GUIDE.md); for the internal trace use
-[19 — End-to-End Execution](19_END_TO_END_EXECUTION.md).
+[19 — End-to-End Execution](19_END_TO_END_EXECUTION.md); for the two new modules use
+[20 — User & Privilege Auditor](20_USER_AUDITOR.md) and
+[21 — File Permissions Auditor](21_FILE_PERMISSIONS_AUDITOR.md).

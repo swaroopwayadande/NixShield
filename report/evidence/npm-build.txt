@@ -1,0 +1,31 @@
+
+> nixshield@1.0.0 build
+> npm run build -w frontend
+
+
+> nixshield-frontend@1.0.0 build
+> vite build
+
+vite v6.4.6 building for production...
+transforming...
+✓ 2304 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                             0.39 kB │ gzip:   0.26 kB
+dist/assets/index-EasyRWBi.css             24.36 kB │ gzip:   5.58 kB
+dist/assets/format-CgUs85Ic.js              0.19 kB │ gzip:   0.17 kB
+dist/assets/SeverityBadge-BgZW3iQE.js       0.54 kB │ gzip:   0.33 kB
+dist/assets/NotFoundPage-BvbJkRIi.js        0.69 kB │ gzip:   0.42 kB
+dist/assets/CheckStatusBadge-BfaSDjI4.js    0.72 kB │ gzip:   0.42 kB
+dist/assets/SettingsPage-C5UTz7N7.js        4.66 kB │ gzip:   1.73 kB
+dist/assets/ReportsPage-Mzu2Pay9.js         5.55 kB │ gzip:   2.11 kB
+dist/assets/FindingsPage-CwXbEj-B.js        7.03 kB │ gzip:   2.35 kB
+dist/assets/HistoryPage-BrFF_tK5.js         7.95 kB │ gzip:   2.64 kB
+dist/assets/UsersPage-Bh7JTv4o.js           9.47 kB │ gzip:   3.02 kB
+dist/assets/PermissionsPage-3MN-kp5U.js     9.50 kB │ gzip:   3.01 kB
+dist/assets/FirewallPage-BXWzvic5.js       10.26 kB │ gzip:   3.22 kB
+dist/assets/SshPage-B8MEhVQp.js            10.51 kB │ gzip:   3.23 kB
+dist/assets/api-Cr-Qr2OZ.js                61.23 kB │ gzip:  23.00 kB
+dist/assets/index-Bidx2lTm.js             276.30 kB │ gzip:  87.67 kB
+dist/assets/OverviewPage-DYDwIEmR.js      464.97 kB │ gzip: 133.78 kB
+✓ built in 2.78s

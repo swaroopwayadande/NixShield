@@ -4,8 +4,8 @@ const REFERENCE = 'https://www.cisecurity.org/benchmark/distribution_independent
 
 // The engine is deliberately pure: it only reads the facts collected by the
 // scanner. It never touches the filesystem, reads file contents, or executes a
-// command. Evidence is restricted to paths, modes, ownership, flags and, for
-// privileged binaries, an owning package name.
+// command. Evidence is restricted to paths, modes, ownership, flags, an owning
+// package name for privileged binaries, and mount option names.
 function check(fields) {
   return {
     module: 'PERMISSIONS',
@@ -787,6 +787,85 @@ function evaluateVerification(facts) {
   });
 }
 
+// PERM-011: mount options on shared temporary filesystems. Only findmnt
+// metadata collected by the scanner is consumed. Missing, denied, or partial
+// data is never a pass, and Debian-family defaults are not treated as a
+// failure. noexec is recorded but is not required for shared temp directories.
+function evaluateMountOptions(facts) {
+  const id = 'PERM-011';
+  const title = 'Mount options for shared temporary filesystems';
+  const mounts = (facts.mounts || []).filter(Boolean);
+  const family = facts.distribution?.family === 'debian' ? 'debian' : 'other';
+  const basis = {
+    id,
+    title,
+    impact:
+      'Mount options such as nosuid and nodev can limit privilege escalation through files created by other accounts on shared temporary filesystems.',
+    remediation:
+      'Review the mount options against local policy before adding nosuid or nodev to a shared temporary filesystem. noexec is not required for shared temporary directories and is not a failure by itself.',
+  };
+  const render = (items) =>
+    list(items, (item) => {
+      const options = (Array.isArray(item.options) ? item.options : []).filter(
+        (option) => typeof option === 'string' && /^[\w.:@/-]+$/.test(option),
+      );
+      const shown = options.length > 0 ? options.join(',') : 'none';
+      return `${item.path} family=${family} availability=${item.availability || 'unavailable'} options=${shown}`;
+    });
+  const unusable = new Set(['permission_denied', 'timeout', 'truncated', 'error']);
+  const errored = mounts.filter((item) => unusable.has(item.availability));
+  const inspected = mounts.filter(
+    (item) =>
+      item.availability === 'ok' && Array.isArray(item.options) && item.options.length > 0,
+  );
+  const noexecNote =
+    'noexec is recorded in the evidence but is not required for shared temporary directories, so its absence is not a failure.';
+
+  if (errored.length > 0) {
+    return check({
+      ...basis,
+      status: 'ERROR',
+      description: `findmnt could not report mount options for at least one temporary filesystem. The result is unknown, not a pass. ${noexecNote}`,
+      evidence: render(errored),
+    });
+  }
+  if (mounts.length === 0 || inspected.length === 0) {
+    return check({
+      ...basis,
+      status: 'SKIPPED',
+      description: `No usable mount data was available from findmnt. The options are unverified, not a pass. ${noexecNote}`,
+      evidence: mounts.length === 0 ? 'No mount data was available.' : render(mounts),
+    });
+  }
+
+  const hardened = inspected.every((item) => {
+    const options = item.options.map((option) => String(option).toLowerCase());
+    return options.includes('nosuid') && options.includes('nodev');
+  });
+  if (hardened) {
+    return check({
+      ...basis,
+      status: 'PASS',
+      description: `Every inspected temporary filesystem reports both nosuid and nodev. ${noexecNote}`,
+      evidence: render(inspected),
+    });
+  }
+  if (family === 'debian') {
+    return check({
+      ...basis,
+      status: 'SKIPPED',
+      description: `Default Debian-family mounts commonly omit nosuid and nodev; their absence is NOT treated as a failure here. The sticky bit is assessed by PERM-007, and this check draws no conclusion about mount hardening. ${noexecNote}`,
+      evidence: render(inspected),
+    });
+  }
+  return check({
+    ...basis,
+    status: 'WARNING',
+    description: `The inspected mount options lack nosuid or nodev, so the hardening posture is unverified and should be reviewed against local policy. This is not a pass. ${noexecNote}`,
+    evidence: render(inspected),
+  });
+}
+
 export function evaluatePermissionChecks(facts = {}) {
   const data = facts || {};
   return [
@@ -800,5 +879,6 @@ export function evaluatePermissionChecks(facts = {}) {
     evaluateWorldWritable(data),
     evaluateSymlinks(data),
     evaluateVerification(data),
+    evaluateMountOptions(data),
   ];
 }

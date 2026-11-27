@@ -45,7 +45,7 @@ function notApplicable(id, title, reason) {
     id,
     title,
     status: 'NOT_APPLICABLE',
-    description: reason,
+    description: `${reason} This is not a pass: the control was not assessed, so no security conclusion is drawn from it.`,
     evidence: reason,
     impact: 'This check was not assessed on the current host.',
     remediation: 'Install and configure OpenSSH server, then rerun the audit.',
@@ -172,7 +172,13 @@ function evaluateDirectives(effective, fileValues) {
 
 function serviceCheck(service) {
   const state = service?.state;
-  if (!service?.serverInstalled) return notApplicable('SSH-002', 'SSH service running status', 'OpenSSH server is not installed.');
+  if (!service?.serverInstalled) {
+    return notApplicable(
+      'SSH-002',
+      'SSH service running status',
+      'The control was not assessed because no SSH daemon or SSH configuration exists on this host.',
+    );
+  }
   if (state === 'active') {
     return result({
       id: 'SSH-002',
@@ -213,7 +219,8 @@ function serviceCheck(service) {
       id: 'SSH-002',
       title: 'SSH service state could not be read',
       status: 'ERROR',
-      description: 'systemctl could not be queried with the current privileges.',
+      description:
+        'systemctl could not be queried because elevated privileges are unavailable. The SSH service state is unknown; this is not a pass and does not prove that SSH is stopped.',
       evidence: service.detail || 'permission denied',
       impact: 'The running state of the SSH daemon is unknown.',
       remediation: 'Rerun with permission to query systemd. An unreadable state is not reported as a pass.',
@@ -266,7 +273,8 @@ export function evaluateSshChecks({
   checks.push(serviceCheck(service));
 
   if (!installed) {
-    const reason = 'OpenSSH server is not installed, so daemon settings were not assessed.';
+    const reason =
+      'The control was not assessed because no SSH daemon or SSH configuration exists on this host.';
     for (const [id, title] of [
       ['SSH-003', 'PermitRootLogin'],
       ['SSH-004', 'PasswordAuthentication'],

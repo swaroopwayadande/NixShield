@@ -4,6 +4,7 @@ import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { evaluatePermissionChecks } from '../src/modules/permissions/permissionChecks.js';
 import { auditPermissions } from '../src/scanners/permissions.js';
+import { scoreChecks } from '../src/utils/checks.js';
 
 const tempDirs = [];
 
@@ -69,10 +70,11 @@ const ALL_IDS = [
   'PERM-008',
   'PERM-009',
   'PERM-010',
+  'PERM-011',
 ];
 
 describe('permission check-result engine', () => {
-  it('returns stable PERM-001..PERM-010 checks with real evidence fields', () => {
+  it('returns stable PERM-001..PERM-011 checks with real evidence fields', () => {
     const checks = evaluatePermissionChecks({});
     expect(checks.map((check) => check.id)).toEqual(ALL_IDS);
     for (const check of checks) {
@@ -174,6 +176,97 @@ describe('permission check-result engine', () => {
     expect(byId(checks, 'PERM-008').status).not.toBe('PASS');
     expect(byId(checks, 'PERM-010').status).not.toBe('PASS');
     expect(byId(checks, 'PERM-010')).toMatchObject({ status: 'WARNING', severity: 'MEDIUM' });
+  });
+
+  it('includes the PERM-011 mount-option check', () => {
+    const checks = evaluatePermissionChecks({});
+    expect(checks).toHaveLength(11);
+    const result = byId(checks, 'PERM-011');
+    expect(result).toBeDefined();
+    expect(result).toMatchObject({
+      id: 'PERM-011',
+      module: 'PERMISSIONS',
+      title: 'Mount options for shared temporary filesystems',
+      severity: 'INFO',
+      status: 'SKIPPED',
+    });
+  });
+
+  it('skips Debian-family mounts that omit nosuid/nodev instead of failing them', () => {
+    const checks = evaluatePermissionChecks({
+      distribution: { id: 'debian', family: 'debian' },
+      mounts: [{ path: '/tmp', availability: 'ok', options: ['rw', 'relatime'] }],
+    });
+    const result = byId(checks, 'PERM-011');
+    expect(result).toMatchObject({ status: 'SKIPPED', severity: 'INFO' });
+    expect(result.status).not.toBe('FAIL');
+    expect(result.description).toMatch(/NOT treated as a failure/);
+    expect(result.description).toMatch(/PERM-007/);
+    expect(result.evidence).toContain('/tmp');
+    expect(result.evidence).toContain('family=debian');
+  });
+
+  it('passes inspected mounts that all carry both nosuid and nodev', () => {
+    const checks = evaluatePermissionChecks({
+      distribution: { id: 'arch', family: 'other' },
+      mounts: [
+        { path: '/tmp', availability: 'ok', options: ['rw', 'nosuid', 'nodev', 'relatime'] },
+        { path: '/dev/shm', availability: 'ok', options: ['rw', 'nosuid', 'nodev'] },
+      ],
+    });
+    expect(byId(checks, 'PERM-011')).toMatchObject({ status: 'PASS', severity: 'INFO' });
+  });
+
+  it('skips when findmnt is missing or no mount data is available', () => {
+    const missing = evaluatePermissionChecks({
+      distribution: { id: 'debian', family: 'debian' },
+      mounts: [{ path: '/tmp', availability: 'missing', options: [] }],
+    });
+    expect(byId(missing, 'PERM-011')).toMatchObject({ status: 'SKIPPED', severity: 'INFO' });
+    const absent = evaluatePermissionChecks({});
+    expect(byId(absent, 'PERM-011')).toMatchObject({ status: 'SKIPPED', severity: 'INFO' });
+    expect(byId(absent, 'PERM-011').status).not.toBe('PASS');
+  });
+
+  it('reports an ERROR when findmnt permission is denied', () => {
+    const checks = evaluatePermissionChecks({
+      distribution: { id: 'debian', family: 'debian' },
+      mounts: [{ path: '/tmp', availability: 'permission_denied', options: [] }],
+    });
+    const result = byId(checks, 'PERM-011');
+    expect(result).toMatchObject({ status: 'ERROR', severity: 'INFO' });
+    expect(result.status).not.toBe('PASS');
+    expect(result.evidence).toContain('permission_denied');
+  });
+
+  it('warns without score deduction for non-Debian mounts missing hardening options', () => {
+    const checks = evaluatePermissionChecks({
+      distribution: { id: 'fedora', family: 'other' },
+      mounts: [{ path: '/tmp', availability: 'ok', options: ['rw', 'relatime'] }],
+    });
+    const result = byId(checks, 'PERM-011');
+    expect(result).toMatchObject({ status: 'WARNING', severity: 'INFO' });
+    expect(result.description).toMatch(/local policy/);
+    expect(scoreChecks(checks).score).toBe(100);
+  });
+
+  it('does not fail solely because noexec is absent', () => {
+    const withoutNoexec = evaluatePermissionChecks({
+      distribution: { id: 'debian', family: 'debian' },
+      mounts: [{ path: '/tmp', availability: 'ok', options: ['rw', 'nosuid', 'nodev', 'relatime'] }],
+    });
+    const result = byId(withoutNoexec, 'PERM-011');
+    expect(result.status).toBe('PASS');
+    expect(result.description).toMatch(/noexec/);
+    expect(result.description).toMatch(/not a failure/);
+    expect(result.evidence).not.toContain('noexec');
+
+    const withNoexec = evaluatePermissionChecks({
+      distribution: { id: 'debian', family: 'debian' },
+      mounts: [{ path: '/tmp', availability: 'ok', options: ['rw', 'nosuid', 'nodev', 'noexec'] }],
+    });
+    expect(byId(withNoexec, 'PERM-011').evidence).toContain('noexec');
+    expect(byId(withNoexec, 'PERM-011').status).toBe('PASS');
   });
 });
 
@@ -374,5 +467,72 @@ describe('permission scanner integration', () => {
     expect(result.findings.some((item) => item.title === 'sudoers permissions are too broad')).toBe(true);
     expect(result.checks.map((check) => check.id)).toEqual(ALL_IDS);
     expect(result.meta.maxFiles).toBe(200);
+  });
+
+  it('queries findmnt only for real temp directories and records mount metadata', async () => {
+    const sticky = fakeStat(0o41777, { type: 'dir' });
+    const symlink = fakeStat(0o120777, { type: 'symlink' });
+    const fsImpl = {
+      ...fixtureFs({ '/tmp': sticky, '/var/tmp': symlink, '/dev/shm': sticky }),
+      readFile: async (target, encoding) =>
+        String(target) === '/etc/os-release'
+          ? 'ID=arch\n'
+          : fs.promises.readFile(target, encoding),
+    };
+    const run = vi.fn(async (name) => {
+      if (name === 'findmnt') {
+        return { availability: 'ok', code: 0, stdout: 'rw,nosuid,nodev,relatime\n', stderr: '' };
+      }
+      throw new Error(`Unexpected command: ${name}`);
+    });
+
+    const result = await auditPermissions(baseOptions({ fsImpl, run }));
+    const findmntCalls = run.mock.calls.filter(([name]) => name === 'findmnt');
+    expect(findmntCalls).toHaveLength(2);
+    expect(findmntCalls.map(([, args]) => args)).toEqual([
+      ['-T', '/tmp', '-o', 'OPTIONS', '-n'],
+      ['-T', '/dev/shm', '-o', 'OPTIONS', '-n'],
+    ]);
+    expect(result.meta.distribution).toEqual({ id: 'arch', family: 'other' });
+    expect(result.meta.mounts).toEqual([
+      { path: '/tmp', availability: 'ok', options: ['rw', 'nosuid', 'nodev', 'relatime'] },
+      { path: '/dev/shm', availability: 'ok', options: ['rw', 'nosuid', 'nodev', 'relatime'] },
+    ]);
+    expect(byId(result.checks, 'PERM-011')).toMatchObject({ status: 'PASS', severity: 'INFO' });
+  });
+
+  it('records unavailable mount data and skips PERM-011 when no runner is given', async () => {
+    const sticky = fakeStat(0o41777, { type: 'dir' });
+    const result = await auditPermissions(
+      baseOptions({
+        fsImpl: fixtureFs({ '/tmp': sticky, '/var/tmp': sticky, '/dev/shm': sticky }),
+      }),
+    );
+    expect(result.meta.mounts.map((item) => item.availability)).toEqual([
+      'unavailable',
+      'unavailable',
+      'unavailable',
+    ]);
+    expect(byId(result.checks, 'PERM-011')).toMatchObject({ status: 'SKIPPED', severity: 'INFO' });
+  });
+
+  it('does not fail Debian-family default temp mount options from a real scan', async () => {
+    const sticky = fakeStat(0o41777, { type: 'dir' });
+    const fsImpl = {
+      ...fixtureFs({ '/tmp': sticky, '/var/tmp': sticky, '/dev/shm': sticky }),
+      readFile: async (target, encoding) =>
+        String(target) === '/etc/os-release'
+          ? 'ID="ubuntu"\nID_LIKE=debian\n'
+          : fs.promises.readFile(target, encoding),
+    };
+    const run = vi.fn(async () => ({
+      availability: 'ok',
+      code: 0,
+      stdout: 'rw,relatime\n',
+      stderr: '',
+    }));
+    const result = await auditPermissions(baseOptions({ fsImpl, run }));
+    expect(result.meta.distribution).toEqual({ id: 'ubuntu', family: 'debian' });
+    expect(byId(result.checks, 'PERM-011')).toMatchObject({ status: 'SKIPPED', severity: 'INFO' });
   });
 });

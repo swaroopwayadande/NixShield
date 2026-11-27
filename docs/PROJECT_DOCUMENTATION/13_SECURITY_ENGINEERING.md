@@ -83,6 +83,7 @@ in order and returns the first that exists; otherwise it returns `null`.
 | `ip6tables` | `/usr/sbin/ip6tables`, `/sbin/ip6tables` |
 | `ss` | `/usr/bin/ss`, `/bin/ss`, `/usr/sbin/ss`, `/sbin/ss` |
 | `dpkg-query` | `/usr/bin/dpkg-query`, `/bin/dpkg-query` |
+| `findmnt` | `/usr/bin/findmnt`, `/bin/findmnt`, `/usr/sbin/findmnt`, `/sbin/findmnt` |
 
 Anything else — for example `bash`, `sh`, `curl`, or `rm` — is rejected before a process is started.
 This is an allowlist, not a denylist.
@@ -143,11 +144,14 @@ All invocations in `backend/src/scanners/` are read-only information requests:
 | Firewall | `ip6tables -S` | Read IPv6 rules |
 | Firewall | `ss -tulpen` | List listening sockets |
 | Permissions | `dpkg-query -S <path>` | Identify the owning package of an unexpected privileged binary only |
+| Permissions | `findmnt -T <path> -o OPTIONS -n` | Read mount options for real, non-symlink temporary directories only |
 
 The user scanner runs **no** external command; it reads account databases with `readFile` and
-`lstat`. The permission scanner uses `lstat` and `readdir` for metadata and the single allow-listed
-`dpkg-query` call above. There is no write path: no `ufw enable`, no `systemctl restart`, no config
-editing, no `chmod`/`chown`, and no command built from user input.
+`lstat`. The permission scanner uses `lstat` and `readdir` for metadata and the two allow-listed
+calls above (`dpkg-query` for unexpected privileged binaries, `findmnt` for shared temporary
+mount options). The `findmnt` argument shape is fixed; symlinked temp paths are not queried. There
+is no write path: no `ufw enable`, no `systemctl restart`, no config editing, no `chmod`/`chown`,
+and no command built from user input.
 
 ---
 
@@ -350,6 +354,8 @@ statuses or delete history through the API — those are application data operat
 | Symlink targets are never assessed | Both scanners use `lstat` and skip links; the user module also skips sudoers links | A link itself is recorded; the target's mode or contents are outside the audit |
 | Unknown package ownership stays unknown | `dpkg-query -S` is allow-listed but only used for unexpected privileged binaries; a failed/missing query yields `unknown` | `PERM-010` reports `WARNING` rather than treating unknown as safe |
 | Missing sudoers is never a pass | User checks mark absent sudoers `SKIPPED` and unreadable sudoers `ERROR` | Privileges cannot be silently cleared without readable policy |
+| Mount-option data is advisory | `PERM-011` consumes only `findmnt` metadata; no data is `SKIPPED`, denied/timeout/truncated is `ERROR`, and Debian-family defaults missing `nosuid`/`nodev` are `SKIPPED`/INFO | Default Debian-family mounts are not reported as a failure; `noexec` is never a failure itself |
+| Unreadable policy descriptions are explicit | `ERROR` and `NOT_APPLICABLE` text in the SSH, firewall, and user engines states that the result is unknown, is not a pass, and may require root privileges | Status logic is unchanged; readers are less likely to misread an unknown state as a clean result |
 | No scheduled audits | Nothing inserts scans on a timer | Continuous monitoring must be built externally |
 | Regex-only secret scrubbing | Only hash-like strings matching `HASH_RE` are redacted | Other sensitive values can remain in evidence/reports |
 | Path normalization accepts collapsed `..` | `assertSafeAbsolutePath()` normalizes before rejecting `..` segments; `/etc/ssh/../../etc/shadow` becomes `/etc/shadow` | Safe against escape, but the input text is not rejected outright |

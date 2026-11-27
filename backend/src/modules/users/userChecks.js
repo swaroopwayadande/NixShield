@@ -17,6 +17,10 @@ const MAX_RULE_LENGTH = 180;
 // Crypt hashes and long opaque tokens are never allowed into a check record.
 const REDACTIONS = [/\$[^$\s:]{1,32}\$[^$\s:]{1,32}\$[^$\s:]{4,}/g, /\b[A-Za-z0-9+/=_-]{24,}\b/g];
 
+// An unreadable source is an unknown result, never a clean one.
+const UNVERIFIED_NOTE =
+  'Evidence is unavailable, so the result is unknown rather than a pass; root privileges may be required to read it.';
+
 function redact(value) {
   let text = String(value ?? '');
   for (const pattern of REDACTIONS) text = text.replace(pattern, '[redacted]');
@@ -282,7 +286,7 @@ export function evaluateUserChecks(input = {}) {
       title: 'Account databases readable',
       status: status001,
       description: databasesUnavailable
-        ? 'The passwd or group database could not be read, so the remaining account checks are incomplete.'
+        ? `The passwd or group database could not be read, so the remaining account checks are incomplete. ${UNVERIFIED_NOTE}`
         : 'The passwd and group databases were read successfully.',
       evidence: `passwd: ${accessLabel(passwdAccess)}; group: ${accessLabel(groupAccess)}`,
       impact: databasesUnavailable
@@ -298,7 +302,7 @@ export function evaluateUserChecks(input = {}) {
       status: status002,
       severity: severityFor(status002, uidZero.length > 1 ? 'HIGH' : 'MEDIUM'),
       description: databasesUnavailable
-        ? 'UID 0 ownership could not be confirmed because the account databases are unavailable.'
+        ? `UID 0 ownership could not be confirmed because the account databases are unavailable. ${UNVERIFIED_NOTE}`
         : uidZero.length === 1 && uidZero[0].name === 'root'
           ? 'Exactly one root account holds UID 0.'
           : uidZero.length > 1
@@ -319,7 +323,7 @@ export function evaluateUserChecks(input = {}) {
       status: status003,
       severity: severityFor(status003, duplicates.some(([uid]) => uid === 0) ? 'HIGH' : 'MEDIUM'),
       description: databasesUnavailable
-        ? 'Duplicate UIDs could not be checked without readable account databases.'
+        ? `Duplicate UIDs could not be checked without readable account databases. ${UNVERIFIED_NOTE}`
         : duplicates.length > 0
           ? 'One or more UIDs are shared by multiple accounts.'
           : 'Every account has a distinct UID.',
@@ -336,7 +340,7 @@ export function evaluateUserChecks(input = {}) {
       title: 'Administrative group membership',
       status: status004,
       description: databasesUnavailable
-        ? 'Administrative group membership could not be inventoried.'
+        ? `Administrative group membership could not be inventoried. ${UNVERIFIED_NOTE}`
         : 'Membership of sudo, wheel, and admin was inventoried. This is an inventory record, not a verdict.',
       evidence: databasesUnavailable
         ? `group: ${accessLabel(groupAccess)}`
@@ -350,7 +354,7 @@ export function evaluateUserChecks(input = {}) {
       status: status005,
       severity: severityFor(status005, 'HIGH'),
       description: databasesUnavailable
-        ? 'Administrative group membership could not be checked.'
+        ? `Administrative group membership could not be checked. ${UNVERIFIED_NOTE}`
         : systemInAdmin.length > 0
           ? 'One or more system accounts belong to an administrative group.'
           : 'No system account was found in an administrative group.',
@@ -368,7 +372,7 @@ export function evaluateUserChecks(input = {}) {
       status: status006,
       severity: severityFor(status006, 'MEDIUM'),
       description: databasesUnavailable
-        ? 'System account shells could not be checked.'
+        ? `System account shells could not be checked. ${UNVERIFIED_NOTE}`
         : interactiveSystem.length > 0
           ? 'One or more system accounts can start an interactive session.'
           : 'System accounts do not have interactive shells.',
@@ -387,7 +391,7 @@ export function evaluateUserChecks(input = {}) {
       severity: severityFor(status007, 'CRITICAL'),
       description:
         passwdAccess !== 'ok' || shadowUnavailable
-          ? 'An empty password field could not be ruled out because passwd or shadow is unavailable.'
+          ? `An empty password field could not be ruled out because passwd or shadow is unavailable. ${UNVERIFIED_NOTE}`
           : emptyPasswords.length > 0
             ? 'One or more accounts have an empty password field in passwd or shadow.'
             : 'No empty password field was found in the readable account databases.',
@@ -407,7 +411,7 @@ export function evaluateUserChecks(input = {}) {
       severity: severityFor(status008, 'CRITICAL'),
       description:
         passwdAccess !== 'ok'
-          ? 'passwd could not be read, so exposed hashes cannot be ruled out.'
+          ? `passwd could not be read, so exposed hashes cannot be ruled out. ${UNVERIFIED_NOTE}`
           : hashInPasswd.length > 0
             ? 'One or more accounts store a password hash directly in passwd.'
             : 'No password hash is stored in passwd.',
@@ -428,8 +432,8 @@ export function evaluateUserChecks(input = {}) {
         sudoers.availability === 'ok'
           ? 'Sudoers configuration was found and read without following links.'
           : sudoers.availability === 'missing'
-            ? 'No sudoers configuration file was found; privileges could not be inspected.'
-            : 'Sudoers configuration could not be read reliably.',
+            ? `No sudoers configuration file was found; privileges could not be inspected. ${UNVERIFIED_NOTE}`
+            : `Sudoers configuration could not be read reliably. ${UNVERIFIED_NOTE}`,
       evidence:
         sudoers.availability === 'ok'
           ? `readable sudoers files: ${listed(sudoers.files, 'none')}`
@@ -445,9 +449,9 @@ export function evaluateUserChecks(input = {}) {
       severity: severityFor(status010, broadNopasswd.length > 0 ? 'HIGH' : 'MEDIUM'),
       description:
         sudoers.availability === 'unreadable' || sudoers.availability === 'partial'
-          ? 'NOPASSWD rules could not be checked because sudoers is not fully readable.'
+          ? `NOPASSWD rules could not be checked because sudoers is not fully readable. ${UNVERIFIED_NOTE}`
           : sudoers.availability !== 'ok'
-            ? 'No readable sudoers configuration was available for a NOPASSWD review.'
+            ? `No readable sudoers configuration was available for a NOPASSWD review. ${UNVERIFIED_NOTE}`
             : nopasswd.length > 0
               ? 'One or more sudoers rules allow command execution without a password.'
               : 'No NOPASSWD rule was found in the readable sudoers files.',
@@ -473,9 +477,9 @@ export function evaluateUserChecks(input = {}) {
       status: status011,
       severity: severityFor(status011, 'INFO'),
       description: shadowUnavailable
-        ? 'Password aging could not be checked because shadow is unavailable.'
+        ? `Password aging could not be checked because shadow is unavailable. ${UNVERIFIED_NOTE}`
         : shadowAccess !== 'ok'
-          ? 'Shadow aging data was not supplied for this audit.'
+          ? `Shadow aging data was not supplied for this audit. ${UNVERIFIED_NOTE}`
           : weakAging.length > 0
             ? 'One or more interactive accounts do not have a bounded password lifetime.'
             : 'Interactive accounts have a bounded maximum password age and a recorded last change.',
@@ -500,7 +504,7 @@ export function evaluateUserChecks(input = {}) {
       status: status012,
       severity: severityFor(status012, 'MEDIUM'),
       description: databasesUnavailable
-        ? 'Unusual account indicators could not be checked without readable account databases.'
+        ? `Unusual account indicators could not be checked without readable account databases. ${UNVERIFIED_NOTE}`
         : 'Unknown administrative members, interactive accounts outside the expected UID range, and home directory anomalies were reviewed.',
       evidence: databasesUnavailable
         ? `passwd: ${accessLabel(passwdAccess)}; group: ${accessLabel(groupAccess)}`

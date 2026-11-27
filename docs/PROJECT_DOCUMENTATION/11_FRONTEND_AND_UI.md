@@ -318,8 +318,9 @@ Calls `getPermissionsAudit()` on load; `Run read-only audit` calls `runPermissio
 reloads. Its header reads `Module 4 of 4`. It provides the same check filters, evidence detail,
 stored findings, and workflow status control. Permission evidence is metadata only (path, mode,
 owner, group, and flags), and the page presents warnings such as unexpected SUID binaries as
-review items rather than proven attacks. See
-[21 — File Permissions Auditor](21_FILE_PERMISSIONS_AUDITOR.md).
+review items rather than proven attacks. `PERM-011` adds mount-option metadata from `findmnt`;
+its Debian-family `SKIPPED`/INFO status is displayed like any other check and is not a failure.
+See [21 — File Permissions Auditor](21_FILE_PERMISSIONS_AUDITOR.md).
 
 ### 7.6 Findings (`/findings`)
 
@@ -461,31 +462,32 @@ absent in jsdom: a no-op `ResizeObserver` class and a `matchMedia()` stub return
 
 ## 10. Production build output
 
-`npm run build` runs `vite build` in the `frontend` workspace. A verified local run produced the
-following chunks (sizes are **illustrative output** — they change with dependency versions and are
-not evidence about your host):
+`npm run build` runs `vite build` in the `frontend` workspace. The captured local run in
+`report/evidence/npm-build.txt` produced the following chunks (hashes and sizes change with
+dependency versions; these are the recorded values, not a claim about your host):
 
 | Chunk | Size (gzip) | Purpose |
 | --- | --- | --- |
-| `index-*.js` | 274.88 kB (87.32 kB) | React runtime, shell, and routing |
-| `OverviewPage-*.js` | 464.91 kB (133.76 kB) | Overview plus its Recharts dependency |
-| `api-*.js` | 60.95 kB (22.95 kB) | Axios and the API client |
-| `SshPage-*.js` | 10.51 kB (3.24 kB) | SSH page |
-| `FirewallPage-*.js` | 10.26 kB (3.23 kB) | Firewall page |
+| `index-*.js` | 276.30 kB (87.67 kB) | React runtime, shell, and routing |
+| `OverviewPage-*.js` | 464.97 kB (133.78 kB) | Overview plus its Recharts dependency |
+| `api-*.js` | 61.23 kB (23.00 kB) | Axios and the API client |
+| `SshPage-*.js` | 10.51 kB (3.23 kB) | SSH page |
+| `FirewallPage-*.js` | 10.26 kB (3.22 kB) | Firewall page |
+| `PermissionsPage-*.js` | 9.50 kB (3.01 kB) | File Permissions page |
+| `UsersPage-*.js` | 9.47 kB (3.02 kB) | Users & Privilege page |
 | `HistoryPage-*.js` | 7.95 kB (2.64 kB) | History page |
 | `FindingsPage-*.js` | 7.03 kB (2.35 kB) | Findings page |
-| `ReportsPage-*.js` | 5.55 kB (2.12 kB) | Reports page |
+| `ReportsPage-*.js` | 5.55 kB (2.11 kB) | Reports page |
 | `SettingsPage-*.js` | 4.66 kB (1.73 kB) | Settings page |
 | `CheckStatusBadge-*.js` | 0.72 kB (0.42 kB) | Shared check status badge |
 | `NotFoundPage-*.js` | 0.69 kB (0.42 kB) | 404 page |
 | `SeverityBadge-*.js` | 0.54 kB (0.33 kB) | Shared severity badge |
 | `format-*.js` | 0.19 kB (0.17 kB) | Date/number/ID display helpers |
-| `index-*.css` | 24.34 kB (5.56 kB) | Tailwind CSS output |
+| `index-*.css` | 24.36 kB (5.58 kB) | Tailwind CSS output |
 
-The current build also emits `UsersPage-*.js` and `PermissionsPage-*.js` lazy chunks for the two
-new pages (their exact sizes vary with dependency versions). A verified build completed
-successfully with the largest chunk below Vite's default 500 kB warning threshold. The generated
-`frontend/dist/index.html` is what `npm start` serves from Express.
+The captured run transformed 2304 modules and completed in 2.78 s with the largest chunk below
+Vite's default 500 kB warning threshold. The generated `frontend/dist/index.html` is what
+`npm start` serves from Express.
 
 ---
 
@@ -551,7 +553,7 @@ These are observations from the source, recorded so readers are not surprised.
 | --- | --- | --- |
 | Dormant navigation branch | `AppShell.jsx` handles `item.upcoming`, but no `NAV` item sets `upcoming`. | No disabled sidebar item is visible today. |
 | Unreachable fallback text | `ModuleCard.jsx` renders `Available in Phase 3` only when `href` is missing; Overview passes `/ssh` and `/firewall` for both current modules. | The fallback string exists in source but is not shown in the running UI. |
-| Unused API helpers | `listScans()` and `runScan()` are exported but never imported by a page. | The UI uses `getHistory()` and module-specific `runSshAudit()` / `runFirewallAudit()` instead. |
+| Unused API helpers | `listScans()` and `runScan()` are exported but never imported by a page. | The UI uses `getHistory()` and the four module-specific run helpers (`runSshAudit`, `runFirewallAudit`, `runUsersAudit`, `runPermissionsAudit`) instead. |
 | Settings label mismatch | The `Command timeout` row displays `settings.scanTimeoutMs`, while the API also returns `settings.commandTimeoutMs`. | With default configuration the row shows **20000 ms** (scan budget) rather than **8000 ms** (per-command timeout). The underlying API and `.env` options are both correct. |
 | Mixed module labels | SSH still reads `Module 1 of 2` and Firewall `Module 2 of 2`, while Users reads `Module 3 of 4` and Permissions `Module 4 of 4`. Overview, Findings, History, and Settings use `Phase 1`/`Phase 4`; Reports and NotFound use `Phase 5`. | These are cosmetic header labels only. All nine workspace routes are enabled and working; the stale `of 2` labels do not mean those modules were removed. |
 | Two INFO spellings | `SeverityBadge` styles `INFO` and `INFORMATIONAL` identically; `SeverityChart` plots `INFORMATIONAL`; SSH check detail hides the badge for `INFO`. | Both spellings are handled deliberately; they are not a missing severity. |

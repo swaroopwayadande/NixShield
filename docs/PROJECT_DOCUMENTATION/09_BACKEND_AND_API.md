@@ -36,7 +36,7 @@ function reads or writes local data and sends back a response.
 NixShield's backend does three jobs:
 
 1. **Runs read-only audits** of SSH, firewall, user/privilege, and file-permission configuration on
-   the local machine (44 stable checks across four modules).
+   the local machine (45 stable checks across four modules, with 27 API routes).
 2. **Stores each audit** in a local SQLite database so it can be viewed later
    ([document 10](10_DATABASE_AND_HISTORY.md)).
 3. **Serves the dashboard** and exports reports in four formats
@@ -236,7 +236,7 @@ These are the 27 `router.get/post/patch/delete(...)` calls in `backend/src/route
 | 9 | POST | `/api/audit/run/firewall` | Run scan(s), return firewall slice | Firewall | `apiController.js`, `scanService.js` |
 | 10 | GET | `/api/audit/users` | Latest users scan + 12 checks | Users & Privilege | `apiController.js`, `scanService.js` |
 | 11 | POST | `/api/audit/run/users` | Run scan(s), return users slice | Users & Privilege | `apiController.js`, `scanService.js` |
-| 12 | GET | `/api/audit/permissions` | Latest permissions scan + 10 checks | File Permissions | `apiController.js`, `scanService.js` |
+| 12 | GET | `/api/audit/permissions` | Latest permissions scan + 11 checks | File Permissions | `apiController.js`, `scanService.js` |
 | 13 | POST | `/api/audit/run/permissions` | Run scan(s), return permissions slice | File Permissions | `apiController.js`, `scanService.js` |
 | 14 | POST | `/api/scans` | Run all enabled modules | API helper only (`runScan`) | `apiController.js`, `scanService.js` |
 | 15 | GET | `/api/scans` | Audit list | API helper only (`listScans`) | `apiController.js`, `scanService.js` |
@@ -412,9 +412,9 @@ curl -sS -X POST -H 'Content-Type: application/json' -d '{}' "$BASE/audit/run/us
 
 ### 6.12 `GET /api/audit/permissions`
 
-- **Purpose:** return the most recent **completed scan whose checks include the permissions module**, filtered to permission findings and the 10 `PERM-*` checks. Evidence is metadata only — no file contents or key material.
+- **Purpose:** return the most recent **completed scan whose checks include the permissions module**, filtered to permission findings and the 11 `PERM-*` checks. Evidence is metadata only — no file contents or key material; `PERM-011` adds read-only `findmnt` mount-option metadata.
 - **Inputs:** none.
-- **Success (200):** `{ "success": true, "data": { "module": { "id": "permissions", "name": "File Permissions", "description": "..." }, "scan": { ... }, "checks": [ ... ], "summary": { "total": 10, "passed": 8 }, "system": { ... } } }` (numbers fictional). With no matching scan, `scan` is `null`, `checks` is `[]`, and `summary` is `null` — still 200.
+- **Success (200):** `{ "success": true, "data": { "module": { "id": "permissions", "name": "File Permissions", "description": "..." }, "scan": { ... }, "checks": [ ... ], "summary": { "total": 11, "passed": 8 }, "system": { ... } } }` (numbers fictional). With no matching scan, `scan` is `null`, `checks` is `[]`, and `summary` is `null` — still 200.
 - **Errors:** 404 `NOT_FOUND` if the module definition is missing; 404 `MODULE_DISABLED` if `permissions` is not in `AUDIT_MODULES`.
 - **Frontend:** File Permissions page (`getPermissionsAudit()`).
 - **Source:** `apiController.js` → `moduleAudit('permissions')`; `scanners/permissions.js`.

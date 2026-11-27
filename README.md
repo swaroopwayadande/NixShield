@@ -22,7 +22,7 @@ evidence in SQLite, explains each finding, and exports reports — but it never 
 | SSH audit | 14 stable checks (`SSH-001`–`SSH-014`) covering installation, service state, `PermitRootLogin`, password/key auth, empty passwords, X11 forwarding, auth attempt limits, login grace time, config ownership/mode, effective ciphers/MACs/KEX, insecure directives, and `sshd -t` validation. |
 | Firewall audit | 8 stable checks (`FW-001`–`FW-008`) covering tool presence, the implementation actually enforcing policy, default inbound treatment, unrestricted accepts, IPv6 policy, policy readability, outbound policy, and wildcard vs loopback listeners from `ss -tulpen`. |
 | Users & privilege audit | 12 stable checks (`USR-001`–`USR-012`) covering account databases, UID 0 usage, duplicate UIDs, sudo/wheel/admin membership, interactive system shells, empty passwords, password hashes in passwd, sudoers readability, NOPASSWD rules, password aging, and unusual accounts. Password hashes are never exposed. |
-| File permission audit | 10 stable checks (`PERM-001`–`PERM-010`) covering sensitive file modes/ownership, shadow and sudoers permissions, SSH key permissions, SUID/SGID baseline verification, writable privileged binaries, sticky-bit temp directories, symlinks, and bounded package-ownership checks. Legitimate distribution binaries are not automatically flagged. |
+| File permission audit | 11 stable checks (`PERM-001`–`PERM-011`) covering sensitive file modes/ownership, shadow and sudoers permissions, SSH key permissions, SUID/SGID baseline verification, writable privileged binaries, sticky-bit temp directories, symlinks, bounded package-ownership checks, and advisory mount options on shared temporary filesystems. Legitimate distribution binaries are not automatically flagged. |
 | Evidence model | Every check records status, severity, description, raw evidence, impact, remediation, and reference. Statuses are `PASS`, `FAIL`, `WARNING`, `ERROR`, `SKIPPED`, or `NOT_APPLICABLE`. |
 | No fabricated passes | Missing tools, permission failures, timeouts, and unreadable files become `ERROR`, `SKIPPED`, or `NOT_APPLICABLE`. They are never reported as passed. |
 | Findings workspace | Filter stored findings by severity, status, module, and text; inspect evidence; record review status. |
@@ -36,7 +36,7 @@ evidence in SQLite, explains each finding, and exports reports — but it never 
 - **SSH Security** — check results with stable IDs, evidence detail, and stored findings.
 - **Firewall Security** — check results plus the live listening-socket inventory.
 - **Users & Privilege** — account, sudoers, password-status, and privilege checks.
-- **File Permissions** — sensitive modes, SUID/SGID baseline checks, sticky-bit directories, and symlink handling.
+- **File Permissions** — sensitive modes, SUID/SGID baseline checks, sticky-bit directories, symlink handling, and advisory temp-filesystem mount options.
 - **Findings** — searchable evidence and workflow status.
 - **Audit History** — comparison and deletion of stored audits.
 - **Reports** — export JSON/CSV/HTML/PDF for a completed audit.
@@ -250,8 +250,9 @@ npm test          # backend + frontend
 npm run build     # production frontend bundle
 ```
 
-Current results: **72 backend tests** (11 files) and **9 frontend tests** (9 files) pass, and the
+Current results: **90 backend tests** (12 files) and **9 frontend tests** (9 files) pass, and the
 production build succeeds without large-chunk warnings thanks to route-level code splitting.
+Captured output is retained in `report/evidence/npm-test.txt` and `report/evidence/npm-build.txt`.
 
 For live host scenarios, use the disposable-host matrix in
 [docs/VERIFICATION.md](docs/VERIFICATION.md). It documents SSH absent/inactive, root login,
@@ -268,7 +269,8 @@ account and sudoers checks, and file-permission false-positive safeguards.
 - Request bodies are limited to 32 KiB and all inputs are validated with strict Zod schemas.
 - Commands use `execFile` with fixed executable paths, argument arrays, timeouts, and output caps.
   The allow-list includes `dpkg-query` solely to verify package ownership of unexpected
-  privileged binaries.
+  privileged binaries, and `findmnt` solely to read mount options for shared temporary
+  directories (`findmnt -T <path> -o OPTIONS -n`).
 - Evidence is redacted before storage; password hashes, private keys, and raw secrets are not saved.
 - SQLite uses WAL mode and cascading deletes for audit records.
 - No remediation command exists anywhere in the codebase.
@@ -287,12 +289,15 @@ All six planned phases are implemented:
 6. Scenario verification matrix and documentation.
 7. Users & Privilege auditor — 12 checks (`USR-001`–`USR-012`), sudoers/NOPASSWD review,
    password status and aging, and a dedicated dashboard page.
-8. File Permission auditor — 10 checks (`PERM-001`–`PERM-010`), SUID/SGID baseline verification,
-   sticky-bit directories, bounded `dpkg-query` ownership checks, and a dedicated page.
+8. File Permission auditor — 11 checks (`PERM-001`–`PERM-011`), SUID/SGID baseline verification,
+   sticky-bit directories, bounded `dpkg-query` ownership checks, advisory `findmnt` mount-option
+   review for shared temporary filesystems, and a dedicated page.
 
 The file-permission engine deliberately avoids false positives: baseline distribution SUID/SGID
-tools are not reported as vulnerabilities, `/tmp` with a sticky bit passes, and unknown package
-ownership produces `WARNING` rather than `FAIL`.
+tools are not reported as vulnerabilities, `/tmp` with a sticky bit passes, unknown package
+ownership produces `WARNING` rather than `FAIL`, and missing `nosuid`/`nodev` on Debian-family
+default mounts is `SKIPPED`/INFO rather than a failure. `noexec` is recorded as evidence but is
+never a failure condition for shared temporary directories.
 
 ---
 

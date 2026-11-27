@@ -60,15 +60,17 @@ frontend.
 | `iptables -S` | `backend/src/scanners/firewall.js` | IPv4 policies and rules |
 | `ip6tables -S` | `backend/src/scanners/firewall.js` | IPv6 policies and rules |
 | `ss -tulpen` | `backend/src/scanners/firewall.js` | Listening TCP/UDP sockets |
+| `dpkg-query -S <path>` | `backend/src/scanners/permissions.js` | Owning package of an unexpected privileged binary only |
 
 All commands go through the fixed-path `execFile` runner in `backend/src/utils/command.js` — no
-shell, fixed argument arrays, timeouts, and output caps.
+shell, fixed argument arrays, timeouts, and output caps. The users scanner runs no command; the
+permission scanner otherwise uses `lstat`/`readdir` metadata only.
 
 ---
 
 ## 2. API endpoints
 
-The backend registers **23 routes** in `backend/src/routes/api.js`. Normal JSON responses use
+The backend registers **27 routes** (26 distinct method/path pairs) in `backend/src/routes/api.js`. Normal JSON responses use
 `{ success: true, data }`; errors use `{ success: false, error: { message, code } }`.
 
 | Method | Endpoint | Purpose |
@@ -82,6 +84,10 @@ The backend registers **23 routes** in `backend/src/routes/api.js`. Normal JSON 
 | POST | `/api/audit/run/ssh` | Run read-only modules and return SSH results |
 | GET | `/api/audit/firewall` | Latest firewall scan, checks, and listeners |
 | POST | `/api/audit/run/firewall` | Run read-only modules and return firewall results |
+| GET | `/api/audit/users` | Latest users scan with 12 `USR-*` checks, no hashes |
+| POST | `/api/audit/run/users` | Run all modules and return users results |
+| GET | `/api/audit/permissions` | Latest permissions scan with 11 `PERM-*` checks |
+| POST | `/api/audit/run/permissions` | Run all modules and return permissions results |
 | POST | `/api/scans` | Run all enabled read-only modules |
 | GET | `/api/scans` | Audit history with `limit` and `offset` |
 | GET | `/api/scans/:id` | Audit detail with findings and checks |
@@ -118,8 +124,8 @@ Full reference: [09 — Backend and API](09_BACKEND_AND_API.md).
 | `backend/src/server.js` | Process entry point and graceful shutdown |
 | `backend/src/cli.js` | One-off terminal audit |
 | `backend/src/config/index.js` | Validated environment configuration |
-| `backend/src/constants.js` | Module registry; active modules `ssh,firewall`; finding statuses |
-| `backend/src/routes/api.js` | 23 API routes |
+| `backend/src/constants.js` | Module registry; active modules `ssh,firewall,users,permissions`; finding statuses |
+| `backend/src/routes/api.js` | 27 API routes |
 | `backend/src/routes/schemas.js` | Strict Zod schemas |
 | `backend/src/middleware/validate.js` | Zod validation middleware |
 | `backend/src/middleware/localhost.js` | Loopback-only guard |
@@ -130,14 +136,18 @@ Full reference: [09 — Backend and API](09_BACKEND_AND_API.md).
 | `backend/src/services/reportService.js` | JSON/CSV/HTML/PDF generation |
 | `backend/src/scanners/ssh.js` | SSH evidence collection and parsing |
 | `backend/src/scanners/firewall.js` | Firewall evidence collection and parsing |
+| `backend/src/scanners/users.js` | Hash-free account and sudoers evidence |
+| `backend/src/scanners/permissions.js` | Bounded, `lstat`-only file metadata collection |
 | `backend/src/modules/ssh/sshChecks.js` | 14 pure SSH check definitions |
 | `backend/src/modules/firewall/firewallChecks.js` | 8 pure firewall check definitions |
+| `backend/src/modules/users/userChecks.js` | 12 pure user check definitions |
+| `backend/src/modules/permissions/permissionChecks.js` | 11 pure permission check definitions |
 | `backend/src/utils/command.js` | Fixed-path `execFile` runner |
 | `backend/src/utils/findings.js` | Redaction, fingerprints, deduplication |
 | `backend/src/utils/scoring.js` | Finding score and severity counts |
 | `backend/src/utils/checks.js` | Check score and status summary |
 | `backend/src/database/db.js` | SQLite schema, WAL, row mapping |
-| `backend/tests/` | 9 test files, 44 passing tests |
+| `backend/tests/` | 12 test files, 90 passing tests |
 
 ### Frontend
 
@@ -148,12 +158,14 @@ Full reference: [09 — Backend and API](09_BACKEND_AND_API.md).
 | `frontend/src/pages/OverviewPage.jsx` | Score gauge, charts, module cards, host facts, history |
 | `frontend/src/pages/SshPage.jsx` | SSH checks, evidence, findings, workflow status |
 | `frontend/src/pages/FirewallPage.jsx` | Firewall checks and listening-socket inventory |
+| `frontend/src/pages/UsersPage.jsx` | 12 user checks, evidence, findings, workflow status |
+| `frontend/src/pages/PermissionsPage.jsx` | 11 permission checks, evidence, findings, workflow status |
 | `frontend/src/pages/FindingsPage.jsx` | Searchable findings workspace |
 | `frontend/src/pages/HistoryPage.jsx` | Comparison and deletion |
 | `frontend/src/pages/ReportsPage.jsx` | Export links for completed audits |
 | `frontend/src/pages/SettingsPage.jsx` | Read-only configuration view |
 | `frontend/src/services/api.js` | Axios client and envelope handling |
-| `frontend/src/test/` | 7 test files, 7 passing tests |
+| `frontend/src/test/` | 9 test files, 9 passing tests |
 
 ### Root and docs
 
@@ -207,8 +219,47 @@ Port-risk examples used by the firewall engine: `2375` Docker API → CRITICAL; 
 `3389`, `5432`, `5900`, `6379`, `9200`, `11211`, `27017` → HIGH; `22` → MEDIUM; `25`, `53`, `80`,
 `443` → LOW. Reference: the nftables quick-reference wiki.
 
-Full check-by-check detail: [05 — SSH Auditor](05_SSH_AUDITOR.md) and
-[06 — Firewall Auditor](06_FIREWALL_AUDITOR.md).
+### Users & privileges — 12 checks (`backend/src/modules/users/userChecks.js`)
+
+| ID | Topic | Typical non-pass condition |
+| --- | --- | --- |
+| `USR-001` | Account databases readable | passwd or group unreadable → ERROR |
+| `USR-002` | UID 0 accounts | More than one UID 0 → FAIL/HIGH; none or non-root → WARNING/MEDIUM |
+| `USR-003` | Duplicate UIDs | Shared UID → FAIL (HIGH for UID 0, otherwise MEDIUM) |
+| `USR-004` | Administrative group membership | Inventory PASS when readable; ERROR otherwise |
+| `USR-005` | System accounts in admin groups | System account in sudo/wheel/admin → FAIL/HIGH |
+| `USR-006` | Interactive shells on system accounts | Interactive system shell → WARNING/MEDIUM |
+| `USR-007` | Empty password fields | Empty field → FAIL/CRITICAL; shadow unreadable → ERROR |
+| `USR-008` | Password hashes in passwd | Hash in passwd → FAIL/CRITICAL; names only, never the hash |
+| `USR-009` | Sudoers present and readable | Missing → SKIPPED; unreadable → ERROR; never PASS when missing |
+| `USR-010` | NOPASSWD privileges | NOPASSWD rule → WARNING (HIGH broad, MEDIUM specific) |
+| `USR-011` | Password aging | `maxDays` > 365 or missing lastChange → WARNING/INFO |
+| `USR-012` | Unusual account indicators | Unknown admin member, odd UID, or home anomaly → WARNING/MEDIUM |
+
+Reference: `https://man7.org/linux/man-pages/man5/passwd.5.html`.
+
+### File permissions — 11 checks (`backend/src/modules/permissions/permissionChecks.js`)
+
+| ID | Topic | Typical non-pass condition |
+| --- | --- | --- |
+| `PERM-001` | Sensitive file ownership and mode | World-writable FAIL/CRITICAL; non-root FAIL/HIGH; group-writable WARNING/MEDIUM |
+| `PERM-002` | Shadow and gshadow mode | World-writable FAIL/CRITICAL; too broad FAIL/HIGH; 0640 root:shadow accepted |
+| `PERM-003` | sudoers and sudoers.d mode | World-writable file FAIL/CRITICAL; world-writable dir or broad ownership FAIL/HIGH |
+| `PERM-004` | SSH key permissions | World-readable private key FAIL/CRITICAL; writable key material FAIL/HIGH |
+| `PERM-005` | SUID/SGID baseline | Unexpected writable/non-root binary FAIL; safe unexpected binary WARNING; baseline PASS |
+| `PERM-006` | Writable SUID/SGID binaries | Writable privileged binary FAIL (CRITICAL if world-writable) |
+| `PERM-007` | Temporary directory sticky bit | Missing sticky bit FAIL/HIGH; symlink WARNING; /tmp with 1777 PASS |
+| `PERM-008` | Unexpected world-writable paths | Sensitive FAIL; ordinary WARNING/LOW; truncated WARNING/MEDIUM |
+| `PERM-009` | Symlinks handled safely | Link encountered WARNING/INFO; never followed, never a FAIL by itself |
+| `PERM-010` | Package ownership and completeness | Unknown package or truncated scan WARNING; never PASS when unknown |
+| `PERM-011` | Temporary mount options (advisory) | No/denied `findmnt` data SKIPPED/ERROR; all mounts with `nosuid`+`nodev` PASS; Debian-family defaults missing them SKIPPED/INFO (not a failure); other families WARNING/INFO; `noexec` never a failure |
+
+Reference: `https://www.cisecurity.org/benchmark/distribution_independent_linux`.
+
+Full check-by-check detail: [05 — SSH Auditor](05_SSH_AUDITOR.md),
+[06 — Firewall Auditor](06_FIREWALL_AUDITOR.md),
+[20 — User & Privilege Auditor](20_USER_AUDITOR.md), and
+[21 — File Permissions Auditor](21_FILE_PERMISSIONS_AUDITOR.md).
 
 ---
 
@@ -265,11 +316,11 @@ See [08 — Security Scoring](08_SECURITY_SCORING.md).
 | `403` with code `LOCALHOST_ONLY` | Request from a non-loopback address | Use SSH tunnelling for remote viewing |
 | `409` `SCAN_IN_PROGRESS` | Another scan is running | Wait for it to finish, then retry |
 | `400` `VALIDATION` | Unexpected query/body field | Use only documented parameters; see the Zod schemas |
-| `404` `MODULE_DISABLED` | Module not in `AUDIT_MODULES` | Keep `AUDIT_MODULES=ssh,firewall` |
+| `404` `MODULE_DISABLED` | Module not in `AUDIT_MODULES` | Keep `AUDIT_MODULES=ssh,firewall,users,permissions` |
 | Checks show `ERROR` / permission denied | Root-only policy or validation | Retry with appropriate read access (`sudo -E npm run scan`); never disable the firewall to "pass" |
 | `FW-008` `SKIPPED`, no listeners | `ss` missing or unreadable | Install `iproute2` and rerun |
 | Many SSH checks `NOT_APPLICABLE` | SSH server not installed | Install `openssh-server` if remote administration is needed |
-| Reports page empty | No completed audit yet | Run an audit from SSH or Firewall first |
+| Reports page empty | No completed audit yet | Run an audit from any module page first |
 | Deleted audit still visible | Stale browser view | Click Refresh; deletion affects only local history |
 
 Detailed help: [16 — Troubleshooting](16_TROUBLESHOOTING.md).
@@ -283,6 +334,8 @@ Detailed help: [16 — Troubleshooting](16_TROUBLESHOOTING.md).
 | Term definitions | [GLOSSARY](GLOSSARY.md) |
 | Full beginner tutorial | [18 — Beginner Guide](18_BEGINNER_GUIDE.md) |
 | Internal execution trace | [19 — End-to-End Execution](19_END_TO_END_EXECUTION.md) |
+| Account and privilege checks | [20 — User & Privilege Auditor](20_USER_AUDITOR.md) |
+| File permission checks | [21 — File Permissions Auditor](21_FILE_PERMISSIONS_AUDITOR.md) |
 | Adding checks and contributing | [CONTRIBUTING](CONTRIBUTING.md) |
 | Documentation audit | [DOCUMENTATION_VERIFICATION](DOCUMENTATION_VERIFICATION.md) |
 | Full index | [INDEX](INDEX.md) |

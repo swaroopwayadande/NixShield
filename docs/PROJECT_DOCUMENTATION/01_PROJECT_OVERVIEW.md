@@ -41,8 +41,8 @@ The application does four things:
 1. **Collects evidence** from the real host: the effective OpenSSH daemon configuration, the
    firewall implementation that is actually enforcing policy, network sockets listening for
    connections, account databases and sudoers rules, and file ownership and mode metadata.
-2. **Evaluates that evidence** through 44 stable checks — 14 SSH, 8 firewall, 12 user and
-   privilege, and 10 file-permission checks — and records a status, severity, explanation,
+2. **Evaluates that evidence** through 45 stable checks — 14 SSH, 8 firewall, 12 user and
+   privilege, and 11 file-permission checks — and records a status, severity, explanation,
    evidence, impact, and remediation for each.
 3. **Stores the results** in a local SQLite database so audits can be reviewed and compared over
    time.
@@ -69,7 +69,7 @@ has several weaknesses, all of which NixShield is designed to address.
 | Problem with ad-hoc checks | How NixShield addresses it |
 | --- | --- |
 | Command output is read once and forgotten, so there is no repeatable evidence. | Every audit is stored as a record with findings, checks, host facts, and scores. |
-| The same configuration value can be judged inconsistently, especially when `Match` blocks, included files, and effective `sshd -T` values differ from the file on disk. | Stable check IDs (`SSH-001`–`SSH-014`, `FW-001`–`FW-008`, `USR-001`–`USR-012`, `PERM-001`–`PERM-010`) and one evaluation implementation per module produce consistent results. |
+| The same configuration value can be judged inconsistently, especially when `Match` blocks, included files, and effective `sshd -T` values differ from the file on disk. | Stable check IDs (`SSH-001`–`SSH-014`, `FW-001`–`FW-008`, `USR-001`–`USR-012`, `PERM-001`–`PERM-011`) and one evaluation implementation per module produce consistent results. |
 | Installed-but-inactive tools create false confidence — for example, treating UFW as the host firewall merely because the `ufw` command exists. | NixShield selects the implementation actually enforcing policy and reports unreadable or missing state honestly. |
 | Hardening scripts can break a production host. | No remediation command exists anywhere in the codebase. The auditor only observes. |
 | A single security score without its calculation cannot be reviewed. | Two scores are shown with their exact weights and deductions. |
@@ -214,7 +214,7 @@ aging, and NOPASSWD rules. Password hashes are never printed or stored.
 
 The complete check-by-check reference is in [20 — User & Privilege Auditor](20_USER_AUDITOR.md).
 
-### File permissions — 10 checks (`PERM-001`–`PERM-010`)
+### File permissions — 11 checks (`PERM-001`–`PERM-011`)
 
 This engine reads **metadata only** — path, mode, owner, group, and flags — using `lstat`. It never
 follows links, never opens key material, and never changes a mode.
@@ -226,13 +226,14 @@ follows links, never opens key material, and never changes a mode.
 | Privileged binaries | SUID/SGID baseline, unexpected binaries, and writable privileged programs |
 | Shared directories | Sticky bit on `/tmp`, `/var/tmp`, and `/dev/shm`; unexpected world-writable paths |
 | Completeness | Symlinks, package ownership of unexpected binaries, and bounded-scan truncation |
+| Temporary mount options | Advisory `findmnt` options for `/tmp`, `/var/tmp`, and `/dev/shm`; `nosuid`/`nodev` absence on Debian-family defaults is `SKIPPED`/INFO and not a failure, and `noexec` is recorded but never required |
 
 The complete check-by-check reference is in
 [21 — File Permissions Auditor](21_FILE_PERMISSIONS_AUDITOR.md).
 
 ### Supporting capabilities
 
-In addition to the 44 checks, NixShield provides system information collection, a findings
+In addition to the 45 checks, NixShield provides system information collection, a findings
 workspace, two transparent scores, audit history with comparison and deletion, a read-only
 settings page, and four report formats. These are described in
 [07](07_FINDINGS_AND_SEVERITY.md)–[12](12_REPORT_GENERATION.md).
@@ -261,7 +262,7 @@ Further details are in [17 — Limitations and Roadmap](17_LIMITATIONS_AND_ROADM
 | Feature | What it means for the user |
 | --- | --- |
 | Read-only by construction | A fixed command allow-list, argument validation, no shell interpolation, and no remediation path. |
-| 44 stable checks across four modules | Consistent IDs make results comparable across audits. |
+| 45 stable checks across four modules | Consistent IDs make results comparable across audits. |
 | Honest evidence states | Missing tools, permission failures, timeouts, and unreadable files become `ERROR`, `SKIPPED`, or `NOT_APPLICABLE`, never a fabricated pass. |
 | Findings workspace | Filter by severity, status, module, and text; inspect evidence; record a review status. |
 | Audit history | Compare two audits by finding fingerprint and delete local audit records. |
@@ -269,7 +270,7 @@ Further details are in [17 — Limitations and Roadmap](17_LIMITATIONS_AND_ROADM
 | Reports | JSON, CSV, HTML, and PDF exports built from a selected completed audit. |
 | Local dashboard | Nine enabled pages: Overview, SSH, Firewall, Users & Privilege, File Permissions, Findings, History, Reports, and Settings. |
 | Safety controls | Helmet CSP, CORS allow-list, loopback guard, 32 KiB body limit, rate limiting, strict Zod validation, timeouts, and output caps. |
-| Verified test suite | 72 backend tests across 11 files and 9 frontend tests across 9 files pass; the production build succeeds. |
+| Verified test suite | 90 backend tests across 12 files and 9 frontend tests across 9 files pass; the production build succeeds. Captured output is in `report/evidence/npm-test.txt` and `report/evidence/npm-build.txt`. |
 
 ---
 

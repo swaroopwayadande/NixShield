@@ -118,10 +118,11 @@ information becomes `ERROR` or `SKIPPED`, never `PASS`. The Users page reads
 The permission scanner uses `lstat` only and never follows symbolic links. It walks only
 bounded roots and excludes `/proc`, `/sys`, `/dev`, and `/run`. It reads no file contents.
 
-Ten checks (`PERM-001`–`PERM-010`) cover sensitive file mode and ownership, shadow and
+Eleven checks (`PERM-001`–`PERM-011`) cover sensitive file mode and ownership, shadow and
 sudoers permissions, SSH key permissions, SUID/SGID baseline classification, writable
 privileged binaries, sticky-bit temp directories, unexpected world-writable paths,
-symlinks, and package ownership verification.
+symlinks, package ownership verification, and advisory mount options on shared temporary
+filesystems.
 
 False-positive avoidance is central: baseline distribution SUID/SGID utilities are recorded
 as `PASS` evidence, not findings. Unexpected privileged binaries are checked with
@@ -130,6 +131,17 @@ ownership also becomes `WARNING`. Only writable privileged binaries or unsafe ow
 become `FAIL`. `/tmp`, `/var/tmp`, and `/dev/shm` are `lstat`-checked directly; the sticky
 bit yields `PASS` and its absence yields `FAIL` without walking `/dev`. The Permissions page
 reads `GET /api/audit/permissions`.
+
+`PERM-011` adds an advisory review of mount options. The scanner reads the distribution ID from
+`/etc/os-release` (`debian`, `ubuntu`, `kali`, and `parrot` map to the `debian` family; every other
+ID and unreadable files map to `other`) and, for real, non-symlink temp directories only, runs the
+allow-listed `findmnt -T <path> -o OPTIONS -n`. No other command is executed for this check. No
+data or unavailable `findmnt` yields `SKIPPED`; `permission_denied`, `timeout`, or `truncated`
+output yields `ERROR`; if every inspected mount reports both `nosuid` and `nodev` the result is
+`PASS`. On the Debian family, missing `nosuid`/`nodev` is `SKIPPED` with INFO severity because
+those defaults are common and are explicitly **not treated as a failure**. On other families the
+same finding is a `WARNING` with INFO severity and is still not a pass. `noexec` is recorded in
+evidence but is never a failure condition.
 
 ## Phase 4 review layer
 
@@ -196,7 +208,8 @@ strings matching common hash formats are redacted before persistence.
 - Strict Zod validation of body, params, and query.
 - `execFile`/`spawn` only, fixed executable paths, argument arrays, timeouts,
   and output caps. The allow-list includes `dpkg-query` only for package-ownership
-  verification of unexpected privileged binaries.
+  verification of unexpected privileged binaries and `findmnt` only for reading mount
+  options of shared temporary directories.
 - Sensitive path validation and excluded pseudo-filesystems.
 - Read-only commands only; no remediation execution path exists.
 - Password hashes, private key material, and raw shadow entries are never collected or stored.

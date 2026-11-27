@@ -37,7 +37,7 @@ function notApplicable(id, title, reason) {
     id,
     title,
     status: 'NOT_APPLICABLE',
-    description: reason,
+    description: `${reason} This is not a pass: the control was not assessed, so no security conclusion is drawn from it.`,
     evidence: reason,
     impact: 'This control was not assessed on the current host.',
     remediation: 'Install a supported firewall or rerun with permission to read its policy.',
@@ -239,7 +239,8 @@ export function evaluateFirewallChecks({
         id: 'FW-002',
         title: 'Firewall enforcement could not be confirmed',
         status: 'ERROR',
-        description: 'Firewall tools are installed, but the policy was not readable with the current privileges.',
+        description:
+          'Firewall tools are installed, but the policy was not readable with the current privileges. Unreadable policy does not mean the firewall is absent or disabled; its state is unknown and this is not a pass.',
         evidence: `permission denied: ${unreadable.join(', ')}`,
         impact: 'The audit cannot prove that an enforcing policy exists. This is not treated as a pass.',
         remediation: 'Rerun with permission to read the firewall policy. Do not disable the firewall to satisfy the check.',
@@ -465,7 +466,8 @@ export function evaluateFirewallChecks({
         id: 'FW-006',
         title: 'Firewall policy could not be read',
         status: 'ERROR',
-        description: 'One or more firewall tools are installed, but no enforcing policy was readable.',
+        description:
+          'One or more firewall tools are installed, but no enforcing policy was readable. Unreadable policy does not mean the firewall is absent or disabled; its state is unknown and this is not a pass.',
         evidence: `permission denied: ${unreadable.join(', ')}`,
         impact: 'Inbound exposure cannot be confirmed or cleared until the policy is readable.',
         remediation: 'Rerun with permission to read the firewall policy. This is not reported as a pass.',
