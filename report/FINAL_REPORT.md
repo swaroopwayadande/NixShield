@@ -8,7 +8,7 @@
 | Author | Swaroop Wayadande |
 | Repository | `git@github.com:swaroopwayadande/NixShield.git` |
 | Branch | `master` |
-| Status | All six implementation phases complete |
+| Status | All implementation phases complete |
 
 ---
 
@@ -427,5 +427,5 @@ is unavailable. Account data is handled without printing hashes and filesystem c
 metadata. The read-only guarantee is enforced in the command layer, the API layer, and the UI,
 making the tool safe to run on a host that is being evaluated.
 
-All six phases are complete, the repository is published on GitHub `master`, and the
+All implementation phases are complete, the repository is published on GitHub `master`, and the
 application is running locally for testing.

@@ -279,7 +279,7 @@ account and sudoers checks, and file-permission false-positive safeguards.
 
 ## Status
 
-All six planned phases are implemented:
+All planned implementation phases are complete:
 
 1. Dashboard shell, system information, overview, and verified frontend/backend communication.
 2. SSH check-result engine with stable IDs and a full SSH page.

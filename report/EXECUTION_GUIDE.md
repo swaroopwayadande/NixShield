@@ -111,7 +111,7 @@ curl -s -o /dev/null -w '%{http_code}\n' \
 
 ```bash
 cd ~/NixShield
-npm test          # 44 backend + 7 frontend tests
+npm test          # 90 backend + 9 frontend tests
 npm run build     # production bundle
 ```
 

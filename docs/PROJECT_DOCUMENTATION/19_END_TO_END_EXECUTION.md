@@ -503,7 +503,7 @@ The full definitions are in the [GLOSSARY](GLOSSARY.md).
 | `backend/src/modules/ssh/sshChecks.js` | 14 SSH check definitions |
 | `backend/src/modules/firewall/firewallChecks.js` | 8 firewall check definitions |
 | `backend/src/modules/users/userChecks.js` | 12 user check definitions |
-| `backend/src/modules/permissions/permissionChecks.js` | 10 permission check definitions |
+| `backend/src/modules/permissions/permissionChecks.js` | 11 permission check definitions |
 | `backend/src/utils/findings.js` | Stage 11 secret redaction and fingerprints |
 | `backend/src/utils/scoring.js` | Finding score weights and deduplication |
 | `backend/src/utils/checks.js` | Check score weights and status summary |

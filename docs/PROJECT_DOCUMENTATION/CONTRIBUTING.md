@@ -57,7 +57,7 @@ JavaScript ES modules (`"type": "module"`).
 | Check engines | `backend/src/modules/` | Pure SSH and firewall check definitions |
 | Utils | `backend/src/utils/` | Command runner, scoring, redaction, path checks, responses |
 | Database | `backend/src/database/` | SQLite schema, WAL mode, row mapping |
-| Tests | `backend/tests/` | 9 files, 44 passing tests |
+| Tests | `backend/tests/` | 12 files, 90 passing tests |
 | Pages | `frontend/src/pages/` | Overview, SSH, Firewall, Findings, History, Reports, Settings |
 | Components | `frontend/src/components/` | Gauges, charts, cards, badges |
 | API client | `frontend/src/services/api.js` | Axios client and envelope handling |
@@ -153,7 +153,7 @@ Current verified results:
 
 | Suite | Files | Tests |
 | --- | --- | --- |
-| Backend | 9 | 44 passed |
+| Backend | 12 | 90 passed |
 | Frontend | 7 | 7 passed |
 | Production build | — | passes |
 

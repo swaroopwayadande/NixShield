@@ -69,7 +69,7 @@ ss -ltnp | grep -E '4780|5173'
 | Check | Healthy result |
 | --- | --- |
 | `node --version` | `v20` or newer |
-| `npm test` | 44 backend + 7 frontend = 51 tests pass |
+| `npm test` | 90 backend + 9 frontend = 99 tests pass |
 | `npm run build` | Vite build succeeds and writes `frontend/dist` |
 | `/api/health` | `{ "success": true, "data": { "status": "ok", ... } }` |
 | `/api/audit/overview` | A `success: true` envelope; `lastAudit` may be `null` before the first audit |

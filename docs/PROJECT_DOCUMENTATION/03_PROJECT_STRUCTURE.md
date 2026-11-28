@@ -275,7 +275,7 @@ All tests use fixtures or mocked services; production audits always inspect the 
 | `frontend/src/test/reportsPage.test.jsx` | testing | Renders the Reports page with mocked data. | Frontend Vitest run. | Changes reports test coverage. |
 | `frontend/src/test/settingsPage.test.jsx` | testing | Renders the Settings page with mocked data. | Frontend Vitest run. | Changes settings test coverage. |
 
-Verified result: 44 backend tests across 9 files, 7 frontend tests across 7 files, and a
+Verified result: 90 backend tests across 12 files, 9 frontend tests across 9 files, and a
 successful production build. See [15 — Testing and Verification](15_TESTING_AND_VERIFICATION.md).
 
 ---

@@ -157,7 +157,7 @@ npm test
 npm run build
 ```
 
-These should report **44 backend tests**, **7 frontend tests**, and a successful Vite build. See
+These should report **90 backend tests**, **9 frontend tests**, and a successful Vite build. See
 [15 — Testing and Verification](15_TESTING_AND_VERIFICATION.md) for details.
 
 ---

@@ -274,7 +274,7 @@ Live results are captured in `report/evidence/live-summary.txt` and `report/evid
 
 | Limitation | Detail |
 | --- | --- |
-| Older files not line-audited | Documents 02–06, 12, 14, 16, and 18 were not rewritten in this revision; stale counts may remain there. |
+| Older files not line-audited | Documents 02–06, 12, 14, 16, 18, and 19 were not rewritten in this revision; stale counts may remain there. `CONTRIBUTING.md` and `report/EXECUTION_GUIDE.md` were also out of scope and still cite older test counts (44 backend / 7 frontend). |
 | Frontend fixture wording | `overviewPage.test.jsx` and `settingsPage.test.jsx` still use two-module fixtures; the live app has four modules. |
 | Cosmetic page labels | SSH and Firewall headers still read `Module 1 of 2` / `Module 2 of 2` while the new pages read `Module 3 of 4` / `Module 4 of 4`. All routes work; only labels differ. |
 | README now in scope | `README.md` was updated in this revision to 45 checks, 11 permission checks, 90 backend tests, and the `findmnt` allow-list entry. |
