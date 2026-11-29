@@ -38,6 +38,8 @@ export function createApiRouter({ db, scans, config }) {
   router.get('/findings', validate(listFindingsSchema), api.listFindings);
   router.get('/findings/:id', validate(findingIdSchema), api.getOneFinding);
   router.patch('/findings/:id/status', validate(updateStatusSchema), api.patchStatus);
+  router.get('/reports/all/json', validate(noInputSchema), api.reportAll('json'));
+  router.get('/reports/all/html', validate(noInputSchema), api.reportAll('html'));
   router.get('/reports/:id/json', validate(scanIdSchema), api.report('json'));
   router.get('/reports/:id/html', validate(scanIdSchema), api.report('html'));
   router.get('/reports/:id/csv', validate(scanIdSchema), api.report('csv'));

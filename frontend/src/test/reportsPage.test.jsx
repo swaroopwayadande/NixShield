@@ -31,5 +31,11 @@ describe('Reports page', () => {
     );
     expect(screen.getByRole('link', { name: /HTML report/ })).toBeTruthy();
     expect(screen.getByRole('link', { name: /PDF report/ })).toBeTruthy();
+    expect(screen.getByRole('link', { name: /Download all \(JSON\)/ }).getAttribute('href')).toBe(
+      '/api/reports/all/json',
+    );
+    expect(screen.getByRole('link', { name: /Download all \(HTML\)/ }).getAttribute('href')).toBe(
+      '/api/reports/all/html',
+    );
   });
 });

@@ -32,6 +32,16 @@ export function buildReport(scan) {
   };
 }
 
+export function buildAllReport(scans) {
+  return {
+    generatedAt: new Date().toISOString(),
+    product: 'NixShield',
+    report: 'all-completed-audits',
+    scanCount: scans.length,
+    reports: scans.map(buildReport),
+  };
+}
+
 function csvCell(value) {
   let text = value === null || value === undefined ? '' : String(value);
   if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`;
@@ -74,8 +84,8 @@ export function renderReportCsv(report) {
   return [header.map(csvCell).join(','), ...rows].join('\r\n') + '\r\n';
 }
 
-export function renderReportHtml(report) {
-  const findings = report.findings
+function renderFindingsHtml(findings) {
+  return findings
     .map((finding) => {
       const color = SEVERITY_COLOR[finding.severity] || '#334155';
       return `<article class="finding">
@@ -97,7 +107,10 @@ export function renderReportHtml(report) {
       </article>`;
     })
     .join('\n');
+}
 
+export function renderReportHtml(report) {
+  const findings = renderFindingsHtml(report.findings);
   const host = report.scan.host || {};
   return `<!DOCTYPE html>
 <html lang="en">
@@ -146,6 +159,83 @@ export function renderReportHtml(report) {
     .join('')}
   <h2 style="margin-top:28px">Findings</h2>
   ${findings || '<p>No findings were recorded for this scan.</p>'}
+</main>
+</body>
+</html>`;
+}
+
+export function renderAllReportHtml(all) {
+  const index = all.reports
+    .map((report) => {
+      const host = report.scan.host || {};
+      return `<tr>
+        <td>${escapeHtml(report.scan.id)}</td>
+        <td>${escapeHtml(report.scan.completedAt || report.scan.startedAt || '')}</td>
+        <td>${escapeHtml(String(report.scan.score ?? 'n/a'))}</td>
+        <td>${escapeHtml(host.hostname || '')}</td>
+        <td>${escapeHtml(String(report.findings.length))}</td>
+      </tr>`;
+    })
+    .join('\n');
+
+  const sections = all.reports
+    .map((report) => {
+      const host = report.scan.host || {};
+      const counts = report.counts || {};
+      const findings = renderFindingsHtml(report.findings);
+      return `<section class="scan">
+        <h2>${escapeHtml(report.scan.id)}</h2>
+        <p class="muted">${escapeHtml(host.distribution || 'Linux')} · ${escapeHtml(host.hostname || '')} · ${escapeHtml(report.scan.completedAt || report.scan.startedAt || '')} · score ${escapeHtml(String(report.scan.score ?? 'n/a'))}</p>
+        <p>${escapeHtml(report.methodology)}</p>
+        <section class="grid">
+          ${['CRITICAL', 'HIGH', 'MEDIUM', 'LOW', 'INFORMATIONAL']
+            .map(
+              (level) =>
+                `<div class="card"><strong>${escapeHtml(String(counts[level] || 0))}</strong><div class="muted">${escapeHtml(level)}</div></div>`,
+            )
+            .join('')}
+        </section>
+        <h3>Findings</h3>
+        ${findings || '<p>No findings were recorded for this audit.</p>'}
+      </section>`;
+    })
+    .join('\n');
+
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>NixShield · all audit reports</title>
+  <style>
+    body { margin: 0; font-family: "Segoe UI", sans-serif; color: #142033; background: #f4f7fb; }
+    main { max-width: 920px; margin: 0 auto; padding: 32px 20px 64px; }
+    h1 { margin-bottom: 0; font-size: 28px; }
+    h2 { font-size: 18px; margin: 0; }
+    h3 { margin-top: 28px; }
+    .muted { color: #526277; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+    .card, .finding, .scan { background: white; border: 1px solid #d5deea; border-radius: 12px; padding: 16px; }
+    .scan { margin-top: 28px; }
+    .finding { margin-top: 16px; }
+    .severity { color: white; border-radius: 999px; padding: 2px 8px; font-size: 12px; letter-spacing: .04em; }
+    header { display: flex; gap: 10px; align-items: center; }
+    pre { white-space: pre-wrap; background: #0f1724; color: #e8eef7; padding: 12px; border-radius: 8px; overflow: auto; }
+    dl { display: grid; grid-template-columns: 140px 1fr; gap: 6px 10px; }
+    dt { color: #526277; }
+    table { border-collapse: collapse; width: 100%; margin-top: 16px; background: white; }
+    th, td { border: 1px solid #d5deea; padding: 8px; text-align: left; font-size: 13px; }
+  </style>
+</head>
+<body>
+<main>
+  <p class="muted">NixShield · read-only report</p>
+  <h1>All completed audits</h1>
+  <p class="muted">${escapeHtml(String(all.scanCount))} audits · generated ${escapeHtml(all.generatedAt)}</p>
+  <table>
+    <thead><tr><th>Audit</th><th>Completed</th><th>Score</th><th>Host</th><th>Findings</th></tr></thead>
+    <tbody>${index}</tbody>
+  </table>
+  ${sections || '<p>No completed audits were available when this report was generated.</p>'}
 </main>
 </body>
 </html>`;

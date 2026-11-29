@@ -72,6 +72,17 @@ npm run dev
 Open **<http://127.0.0.1:5173>** in a browser. Vite proxies `/api` to the backend at
 `http://127.0.0.1:4780`.
 
+One-command launcher (`run.sh`) installs missing dependencies, builds the frontend if needed,
+frees ports 4780/5173 from stale processes, starts both services, and stops them on `Ctrl+C`:
+
+```bash
+./run.sh                 # normal (unprivileged) mode
+./run.sh --elevated      # API as root via sudo for complete firewall/shadow/sudoers evidence
+```
+
+The dashboard always runs as your normal user; only the read-only API is elevated in
+`--elevated` mode.
+
 Run a one-off CLI audit instead of the dashboard:
 
 ```bash
@@ -145,6 +156,8 @@ while CSV, HTML, and PDF return their native content types.
 | GET | `/api/history/compare?left=&right=` | Compare two audits by finding fingerprint |
 | DELETE | `/api/history/:id` | Delete one stored audit record |
 | GET | `/api/settings` | Read-only running configuration |
+| GET | `/api/reports/all/json` | Download every completed audit as one JSON file |
+| GET | `/api/reports/all/html` | Download every completed audit as one HTML file |
 | GET | `/api/reports/:id/json` | JSON report |
 | GET | `/api/reports/:id/csv` | CSV findings export |
 | GET | `/api/reports/:id/html` | HTML report |

@@ -207,6 +207,20 @@ describe('HTTP API', () => {
     expect(pdf.headers['content-type']).toMatch(/pdf/);
     expect(pdf.body.subarray(0, 4).toString()).toBe('%PDF');
 
+    const allJson = await request(app).get('/api/reports/all/json');
+    expect(allJson.status).toBe(200);
+    expect(allJson.headers['content-disposition']).toMatch(/attachment/);
+    expect(allJson.body.report).toBe('all-completed-audits');
+    expect(allJson.body.scanCount).toBeGreaterThanOrEqual(2);
+    expect(allJson.body.reports.some((item) => item.findings.length > 0)).toBe(true);
+
+    const allHtml = await request(app).get('/api/reports/all/html');
+    expect(allHtml.status).toBe(200);
+    expect(allHtml.headers['content-disposition']).toMatch(/attachment/);
+    expect(allHtml.text).toContain('All completed audits');
+    expect(allHtml.text).toContain('&lt;script&gt;');
+    expect(allHtml.text).not.toContain('<script>');
+
     const overview = await request(app).get('/api/audit/overview');
     expect(overview.status).toBe(200);
     expect(overview.body.data.module).toBe('OVERVIEW');

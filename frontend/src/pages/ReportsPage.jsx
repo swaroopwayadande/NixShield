@@ -1,4 +1,4 @@
-import { FileJson, FileSpreadsheet, FileText, RefreshCw } from 'lucide-react';
+import { Download, FileJson, FileSpreadsheet, FileText, RefreshCw } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { getHistory } from '../services/api';
 import { formatTime, shortId } from '../utils/format';
@@ -50,15 +50,33 @@ export function ReportsPage() {
             never runs a new audit or changes the host.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => void load()}
-          disabled={loading}
-          className="inline-flex items-center gap-2 rounded-md border border-slate-700 px-3 py-2 text-sm text-slate-200 hover:bg-slate-900 disabled:cursor-wait disabled:opacity-60"
-        >
-          <RefreshCw aria-hidden="true" className={loading ? 'animate-spin' : ''} size={15} />
-          Refresh
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <a
+            href="/api/reports/all/json"
+            download
+            className="inline-flex items-center gap-2 rounded-md border border-cyan-800 bg-cyan-950/50 px-3 py-2 text-sm text-cyan-100 hover:bg-cyan-900"
+          >
+            <Download aria-hidden="true" size={15} />
+            Download all (JSON)
+          </a>
+          <a
+            href="/api/reports/all/html"
+            download
+            className="inline-flex items-center gap-2 rounded-md border border-cyan-800 bg-cyan-950/50 px-3 py-2 text-sm text-cyan-100 hover:bg-cyan-900"
+          >
+            <Download aria-hidden="true" size={15} />
+            Download all (HTML)
+          </a>
+          <button
+            type="button"
+            onClick={() => void load()}
+            disabled={loading}
+            className="inline-flex items-center gap-2 rounded-md border border-slate-700 px-3 py-2 text-sm text-slate-200 hover:bg-slate-900 disabled:cursor-wait disabled:opacity-60"
+          >
+            <RefreshCw aria-hidden="true" className={loading ? 'animate-spin' : ''} size={15} />
+            Refresh
+          </button>
+        </div>
       </header>
 
       {error ? (
@@ -132,7 +150,8 @@ export function ReportsPage() {
 
           <p className="mt-4 text-xs leading-5 text-slate-400">
             The JSON endpoint returns the report document. CSV, HTML, and PDF are served as file
-            downloads. All four are generated from the selected stored scan.
+            downloads. All four are generated from the selected stored scan. Use the buttons above
+            to save every completed audit at once as a single JSON or HTML file.
           </p>
         </>
       ) : null}

@@ -4,7 +4,14 @@ import { sendSuccess } from '../utils/response.js';
 import { countSeverities, scoreFindings } from '../utils/scoring.js';
 import { getFinding, compareFindings, queryFindings, updateFindingStatus } from '../services/scanService.js';
 import { getDetailedSystemInfo } from '../services/systemService.js';
-import { buildReport, renderReportCsv, renderReportHtml, renderReportPdf } from '../services/reportService.js';
+import {
+  buildAllReport,
+  buildReport,
+  renderAllReportHtml,
+  renderReportCsv,
+  renderReportHtml,
+  renderReportPdf,
+} from '../services/reportService.js';
 
 function latestCompleted(scans) {
   return scans.listScans(25, 0).find((scan) => scan.status === 'completed') || null;
@@ -270,6 +277,30 @@ export function createApiController({ db, scans, config = {} }) {
       scans.rescore(finding.scanId);
       const stored = getFinding(db, finding.id);
       sendSuccess(res, { finding: stored, scan: scans.getScan(finding.scanId) });
+    },
+
+    reportAll(format) {
+      return (req, res, next) => {
+        try {
+          const completed = scans
+            .listScans(100, 0)
+            .filter((row) => row.status === 'completed')
+            .map((row) => scans.getScan(row.id));
+          const report = buildAllReport(completed);
+          if (format === 'json') {
+            res
+              .setHeader('Content-Disposition', 'attachment; filename="nixshield-all-reports.json"')
+              .json(report);
+            return;
+          }
+          res
+            .type('html')
+            .setHeader('Content-Disposition', 'attachment; filename="nixshield-all-reports.html"')
+            .send(renderAllReportHtml(report));
+        } catch (error) {
+          next(error);
+        }
+      };
     },
 
     report(format) {
