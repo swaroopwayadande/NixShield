@@ -63,8 +63,8 @@ the host.
 
 ### Objectives
 
-- Audit SSH and firewall posture from actual host state.
-- Audit account privilege and file-permission posture without exposing password hashes or file contents.
+- Audit SSH, firewall, account-privilege, and file-permission posture from actual host state.
+- Never expose password hashes or file contents while doing so.
 - Store audit history and allow comparison between two audits.
 - Expose all data through a validated JSON API with a consistent response envelope.
 - Provide a focused, dark-themed local dashboard.

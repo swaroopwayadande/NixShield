@@ -11,11 +11,12 @@
 | 7 | Understand SSH findings and check results |
 | 8 | Run a firewall audit |
 | 9 | Understand exposed ports |
-| 10 | Open a finding, read evidence, and plan remediation |
-| 11 | Review history and compare audits |
-| 12 | Export reports |
-| 13 | Stop NixShield safely |
-| 14 | What to read next |
+| 10 | Audit user accounts and file permissions |
+| 11 | Open a finding, read evidence, and plan remediation |
+| 12 | Review history and compare audits |
+| 13 | Export reports |
+| 14 | Stop NixShield safely |
+| 15 | What to read next |
 
 This is a complete walkthrough for someone who has never used NixShield. It assumes no prior
 knowledge of security auditing. Every technical term is explained the first time it appears;
@@ -32,12 +33,16 @@ the full alphabetical list is in the [GLOSSARY](GLOSSARY.md).
 
 **NixShield** is a **local** (runs on your own machine), **read-only** (looks but does not change
 anything) **defensive security auditor** for **Linux** (an operating system such as Parrot
-Security OS, Kali Linux, or Ubuntu). Its job is to inspect three things:
+Security OS, Kali Linux, or Ubuntu). Its job is to inspect five things:
 
 1. The effective **SSH** (Secure Shell — encrypted remote login) server configuration.
 2. The **firewall** (software that decides which network traffic is allowed) that is actually
    enforcing policy.
 3. The **sockets** (network endpoints) listening on the host.
+4. Local **user accounts and privilege** — who is root, which accounts have empty passwords,
+   who belongs to admin groups, and whether sudoers can be read.
+5. **File permissions** — sensitive file modes, SUID/SGID binaries, SSH private-key modes,
+   sticky temporary directories, and advisory mount options.
 
 It stores what it finds in a **database**, explains every conclusion in a local web **dashboard**,
 and can export **reports**.
@@ -55,13 +60,18 @@ missing or because your account lacks permission — it records an honest `ERROR
 | Read the effective SSH configuration with `sshd -T` | Edit `sshd_config` or restart SSH |
 | Read firewall policy with `ufw`, `nft`, `iptables`, `ip6tables` | Add or remove firewall rules |
 | List listening sockets with `ss` | Start or stop services |
+| Read account and sudoers metadata without exposing hashes | Change passwords, groups, or sudoers |
+| Read file modes and mount options with `lstat` and `findmnt` | Change permissions, ownership, or mount options |
 | Store evidence in SQLite and explain it | Change files, permissions, or accounts |
 | Suggest remediation for you to apply | Apply remediation itself |
 
-Two modules are active: **SSH** (14 stable checks, `SSH-001`–`SSH-014`) and **Firewall** (8 stable
-checks, `FW-001`–`FW-008`). Older user/privilege and file-permission engines still exist in the
-source tree but are disabled and do not appear in the dashboard. See
-[01 — Project Overview](01_PROJECT_OVERVIEW.md) and [05 — SSH Auditor](05_SSH_AUDITOR.md).
+Four modules are active: **SSH** (14 checks, `SSH-001`–`SSH-014`), **Firewall** (8 checks,
+`FW-001`–`FW-008`), **Users & Privilege** (12 checks, `USR-001`–`USR-012`), and **File
+Permissions** (11 checks, `PERM-001`–`PERM-011`) — 45 checks in total. All four are enabled by
+default and appear in the dashboard. See [01 — Project Overview](01_PROJECT_OVERVIEW.md),
+[05 — SSH Auditor](05_SSH_AUDITOR.md), [06 — Firewall Auditor](06_FIREWALL_AUDITOR.md),
+[20 — User Auditor](20_USER_AUDITOR.md), and
+[21 — File Permissions Auditor](21_FILE_PERMISSIONS_AUDITOR.md).
 
 ---
 
@@ -166,7 +176,7 @@ Press Ctrl+C to stop both services.
 Open <http://127.0.0.1:5173> in a browser on the same computer. If you used the production-style
 start instead, open <http://127.0.0.1:4780>.
 
-The left sidebar has seven pages. A **page** here is one screen of the web app; the address
+The left sidebar has nine pages. A **page** here is one screen of the web app; the address
 changes when you click it (`/ssh`, `/firewall`, and so on).
 
 | Page | What you see |
@@ -174,13 +184,15 @@ changes when you click it (`/ssh`, `/firewall`, and so on).
 | **Overview** | Security score gauges, severity counts, module cards, host facts, scoring formula, recent audits |
 | **SSH Security** | The 14 SSH check results, their evidence, and stored SSH findings |
 | **Firewall Security** | The 8 firewall check results, the listening-socket table, and stored firewall findings |
+| **Users & Privilege** | The 12 account and privilege check results with hash-free evidence |
+| **File Permissions** | The 11 file-mode, SUID/SGID, SSH-key, temp-directory, and mount-option check results |
 | **Findings** | Searchable list of all stored findings with workflow status |
 | **Audit History** | List of audits; select two to compare, or delete a local record |
 | **Reports** | Choose a completed audit and download JSON, CSV, HTML, or PDF |
 | **Settings** | Read-only view of running configuration and host context |
 
-On the first visit, Overview says no completed audit is stored yet. That is normal. Go to the SSH
-or Firewall page and run an audit to collect the first real results.
+On the first visit, Overview says no completed audit is stored yet. That is normal. Go to any
+module page and run an audit to collect the first real results.
 
 You can confirm the backend is alive without a browser:
 
@@ -378,7 +390,37 @@ process when the OS permits it.
 
 ---
 
-## 10. Open a finding, read evidence, and plan remediation
+## 10. Audit user accounts and file permissions
+
+The last two module pages work the same way. Open **Users & Privilege** and **File Permissions**
+and click **Run read-only audit** on each, or call `POST /api/audit/run/users` and
+`POST /api/audit/run/permissions`.
+
+| Module | What it inspects | Checks |
+| --- | --- | --- |
+| **Users & Privilege** | UID 0 accounts, empty password fields, shadow state, admin group membership, login shells, and sudoers readability | `USR-001`–`USR-012` |
+| **File Permissions** | Sensitive file modes, SUID/SGID binaries, SSH private-key modes, sticky temporary directories, and advisory mount options | `PERM-001`–`PERM-011` |
+
+The user audit never returns password hashes. It records whether a password field is empty,
+locked, or present — not the hash itself. The permission audit uses `lstat` metadata only and
+never reads file contents.
+
+Some of this evidence needs root. If shadow, sudoers, or another protected file cannot be read,
+the result is `ERROR`, `SKIPPED`, or `NOT_APPLICABLE` with an explanation — never a pass. That is
+the honest behaviour you want: an unreadable check is not a secure check.
+
+`PERM-011` is advisory. On Debian-family systems such as Parrot, Kali, and Ubuntu, a missing
+`nosuid` or `nodev` option on `/tmp` is reported as `SKIPPED`/`INFO`, not a failure, because that
+is a common default. Sticky-bit protection is assessed separately by `PERM-007`, and `noexec` is
+recorded but never required for shared temporary directories.
+
+See [20 — User Auditor](20_USER_AUDITOR.md) and
+[21 — File Permissions Auditor](21_FILE_PERMISSIONS_AUDITOR.md) for every check and its exact
+failure condition.
+
+---
+
+## 11. Open a finding, read evidence, and plan remediation
 
 ### Open a check
 
@@ -442,7 +484,7 @@ boundaries of what can be detected.
 
 ---
 
-## 11. Review history and compare audits
+## 12. Review history and compare audits
 
 Every completed audit is stored locally in SQLite. Click **Audit History** in the sidebar.
 
@@ -467,7 +509,7 @@ history never changes the host. See [10 — Database and History](10_DATABASE_AN
 
 ---
 
-## 12. Export reports
+## 13. Export reports
 
 Click **Reports** in the sidebar. Only **completed** audits can be exported. Choose an audit from
 the dropdown, then click one of four links:
@@ -479,14 +521,15 @@ the dropdown, then click one of four links:
 | **HTML** | A human-readable report page |
 | **PDF** | A printable report downloaded as a file |
 
-Reports are built from the **stored** audit — the Reports page never runs a new scan. The JSON
-endpoint is the one exception to the usual envelope: it returns the report document directly.
-CSV, HTML, and PDF come back as their native content types, with CSV and PDF offered as file
-downloads. See [12 — Report Generation](12_REPORT_GENERATION.md).
+Reports are built from the **stored** audit — the Reports page never runs a new scan. A report
+includes every module that ran: SSH, firewall, users, and permissions. The JSON endpoint is the
+one exception to the usual envelope: it returns the report document directly. CSV, HTML, and PDF
+come back as their native content types, with CSV and PDF offered as file downloads. See
+[12 — Report Generation](12_REPORT_GENERATION.md).
 
 ---
 
-## 13. Stop NixShield safely
+## 14. Stop NixShield safely
 
 Go back to the terminal where you started `./run.sh` and press **Ctrl+C**.
 
@@ -506,13 +549,15 @@ history — changed the audited host. Only the local SQLite database under `data
 
 ---
 
-## 14. What to read next
+## 15. What to read next
 
 | Want to understand… | Read |
 | --- | --- |
 | The Linux ideas behind the commands | [04 — Linux Fundamentals](04_LINUX_FUNDAMENTALS.md) |
 | Every SSH check in detail | [05 — SSH Auditor](05_SSH_AUDITOR.md) |
 | Every firewall check in detail | [06 — Firewall Auditor](06_FIREWALL_AUDITOR.md) |
+| Every user/privilege check in detail | [20 — User Auditor](20_USER_AUDITOR.md) |
+| Every file-permission check in detail | [21 — File Permissions Auditor](21_FILE_PERMISSIONS_AUDITOR.md) |
 | Findings and status meanings | [07 — Findings and Severity](07_FINDINGS_AND_SEVERITY.md) |
 | Score arithmetic with worked examples | [08 — Security Scoring](08_SECURITY_SCORING.md) |
 | The API and every endpoint | [09 — Backend and API](09_BACKEND_AND_API.md) |

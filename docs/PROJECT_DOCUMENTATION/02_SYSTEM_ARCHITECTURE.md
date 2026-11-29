@@ -88,11 +88,11 @@ flowchart TB
 
     subgraph Backend["Backend - Node.js and Express 4"]
         MW["Middleware: CORS allow-list, loopback guard,<br/>request log, rate limit, Helmet CSP, Zod validation"]
-        Routes["routes/api.js - 23 registered routes"]
+        Routes["routes/api.js - 27 registered routes"]
         Ctrl["controllers/apiController.js"]
         Services["services/: scan, system info, reports"]
         Scanners["scanners/: read-only host inspection"]
-        Engines["modules/: SSH and firewall check engines"]
+        Engines["modules/: SSH, firewall, user, and permission check engines"]
         Utils["utils/: command runner, scoring, redaction, paths"]
         MW --> Routes --> Ctrl --> Services
         Services --> Scanners --> Engines
@@ -101,7 +101,7 @@ flowchart TB
 
     subgraph Data["Local data"]
         DB[("SQLite - data/nixshield.sqlite<br/>scans, findings, checks, modules, settings")]
-        Host["Linux host facts<br/>sshd, systemd, ufw, nft, iptables, ip6tables, ss"]
+        Host["Linux host facts<br/>sshd, systemd, ufw, nft, iptables, ip6tables, ss,<br/>passwd, group, shadow, sudoers, file modes, mounts"]
     end
 
     APIClient -->|"dev: /api proxied"| Vite
@@ -176,17 +176,25 @@ flowchart TD
     C -->|Yes| D["HTTP 409 SCAN_IN_PROGRESS"]
     C -->|No| E["Insert scans row with status running<br/>and capture host facts"]
     E --> F["Load previous completed scan for comparison"]
-    F --> G["For each active module in AUDIT_MODULES<br/>default: ssh then firewall"]
+    F --> G["For each active module in AUDIT_MODULES<br/>default: ssh, firewall, users, permissions"]
 
     G --> H["SSH scanner: resolve sshd; read config and includes;<br/>run sshd -T, sshd -t, systemctl is-active ssh then sshd"]
     G --> I["Firewall scanner: run ufw status verbose, nft list ruleset,<br/>iptables -S, ip6tables -S, ss -tulpen"]
+    G --> U["User scanner: read passwd, group, shadow state,<br/>sudoers metadata, and login shells"]
+    G --> P["Permission scanner: lstat sensitive files, SUID/SGID<br/>binaries, SSH key modes, temp dirs, and mount options"]
 
     H --> J["Parse output and record limitations<br/>for missing, denied, timeout, or truncated output"]
     I --> J
+    U --> J
+    P --> J
     J --> K["SSH check engine produces SSH-001 to SSH-014"]
     J --> L["Firewall check engine produces FW-001 to FW-008"]
+    J --> K2["User check engine produces USR-001 to USR-012"]
+    J --> L2["Permission check engine produces PERM-001 to PERM-011"]
     K --> M["Finalize findings: redact secrets, fingerprint,<br/>deduplicate, carry review status"]
     L --> M
+    K2 --> M
+    L2 --> M
 
     M --> N["Persist findings and checks in one transaction"]
     N --> O["Compute finding score and check score<br/>and compare with previous scan"]
@@ -208,7 +216,9 @@ informational finding explains the failure — the host is still untouched.
 
 The exact command list and limits are described in
 [13 — Security Engineering](13_SECURITY_ENGINEERING.md); the per-check logic is in
-[05 — SSH Auditor](05_SSH_AUDITOR.md) and [06 — Firewall Auditor](06_FIREWALL_AUDITOR.md).
+[05 — SSH Auditor](05_SSH_AUDITOR.md), [06 — Firewall Auditor](06_FIREWALL_AUDITOR.md),
+[20 — User Auditor](20_USER_AUDITOR.md), and
+[21 — File Permissions Auditor](21_FILE_PERMISSIONS_AUDITOR.md).
 
 ---
 
@@ -290,12 +300,12 @@ See [12 — Report Generation](12_REPORT_GENERATION.md) for rendering details an
 | --- | --- | --- | --- |
 | Entry points | `backend/src/server.js`, `backend/src/cli.js` | Wire configuration, database, scanners, and service together; start HTTP or one-off scan. | Config, database, scanners, services, logger. |
 | Configuration | `backend/src/config/index.js`, `backend/src/constants.js` | Read `.env`, validate values, reject non-loopback hosts, define module registry and defaults. | Constants and path utilities. |
-| HTTP surface | `backend/src/routes/api.js`, `backend/src/routes/schemas.js` | Register 23 routes and attach strict Zod schemas. | Controller and schemas. |
+| HTTP surface | `backend/src/routes/api.js`, `backend/src/routes/schemas.js` | Register 27 routes and attach strict Zod schemas. | Controller and schemas. |
 | Middleware | `backend/src/middleware/*` | CORS, loopback enforcement, logging, rate limit, validation, error mapping. | Zod schemas, error types, loopback utility. |
 | Controllers | `backend/src/controllers/apiController.js` | Translate HTTP requests into service calls and shape responses. | Services, scoring helpers, constants. |
 | Services | `backend/src/services/*` | Orchestrate scans, query findings, collect system facts, render reports. | Database mappers, scanners, scoring, system info, report helpers. |
 | Scanners | `backend/src/scanners/*` | Run allow-listed commands and parse their output; carry legacy finding evaluation. | Command runner, check engines, path utilities. |
-| Check engines | `backend/src/modules/ssh/sshChecks.js`, `backend/src/modules/firewall/firewallChecks.js` | Pure evaluation of parsed evidence into stable check records. | No command execution; they receive data. |
+| Check engines | `backend/src/modules/ssh/sshChecks.js`, `backend/src/modules/firewall/firewallChecks.js`, `backend/src/modules/users/userChecks.js`, `backend/src/modules/permissions/permissionChecks.js` | Pure evaluation of parsed evidence into stable check records. | No command execution; they receive data. |
 | Persistence | `backend/src/database/db.js` | Schema, pragmas, seeding, row mapping. | `better-sqlite3`, constants. |
 | Utilities | `backend/src/utils/*` | Command execution, scoring, redaction, path safety, HTML escaping, logging, errors, response envelope. | Node built-ins only. |
 | Frontend shell | `frontend/src/main.jsx`, `frontend/src/App.jsx`, `frontend/src/layouts/AppShell.jsx` | Mount React, define lazy routes and the seven-page sidebar. | React, React Router. |
@@ -329,7 +339,7 @@ host. A file-by-file explanation is in [03 — Project Structure](03_PROJECT_STR
 - Product purpose and scope: [01 — Project Overview](01_PROJECT_OVERVIEW.md)
 - Files and responsibilities: [03 — Project Structure](03_PROJECT_STRUCTURE.md)
 - Linux background: [04 — Linux Fundamentals](04_LINUX_FUNDAMENTALS.md)
-- Audit details: [05 — SSH Auditor](05_SSH_AUDITOR.md), [06 — Firewall Auditor](06_FIREWALL_AUDITOR.md)
+- Audit details: [05 — SSH Auditor](05_SSH_AUDITOR.md), [06 — Firewall Auditor](06_FIREWALL_AUDITOR.md), [20 — User Auditor](20_USER_AUDITOR.md), [21 — File Permissions Auditor](21_FILE_PERMISSIONS_AUDITOR.md)
 - Results and scores: [07 — Findings and Severity](07_FINDINGS_AND_SEVERITY.md), [08 — Security Scoring](08_SECURITY_SCORING.md)
 - Implementation details: [09 — Backend and API](09_BACKEND_AND_API.md), [10 — Database and History](10_DATABASE_AND_HISTORY.md), [11 — Frontend and UI](11_FRONTEND_AND_UI.md), [12 — Report Generation](12_REPORT_GENERATION.md)
 - Safety model: [13 — Security Engineering](13_SECURITY_ENGINEERING.md)

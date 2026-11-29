@@ -97,9 +97,9 @@ sudo ufw status verbose
 
 ### Why NixShield cares
 
-Some SSH and firewall information is only readable by root. If NixShield runs as a normal user
-and tries to read a root-only firewall policy, the command returns a **permission denied**
-error. NixShield records this as an `ERROR` check result. It does **not** pretend the check
+Some SSH, firewall, account, and file-permission information is only readable by root. If
+NixShield runs as a normal user and tries to read a root-only firewall policy, account database,
+shadow file, or sudoers file, the read or command returns a **permission denied** error. NixShield records this as an `ERROR` check result. It does **not** pretend the check
 passed.
 
 This is a deliberate design decision: an unreadable check is not a secure check.

@@ -27,13 +27,15 @@ This revision updated `README.md`, `docs/ARCHITECTURE.md`, `docs/SETUP.md`, `doc
 `docs/PROJECT_DOCUMENTATION/INDEX.md`, documents `01`, `07`, `08`, `09`, `10`, `11`, `13`, `15`,
 `17`, `21`, `GLOSSARY.md`, `QUICK_REFERENCE.md`, this verification report,
 `report/FINAL_REPORT.md`, `report/VULNERABILITY_DETECTION.md`, and `report/FINAL_VERIFICATION.md`.
-The captured evidence files in `report/evidence/` were read but not modified.
+A follow-up module-coverage review also corrected documents `02`, `03`, `04`, `12`, `14`, `18`,
+`CONTRIBUTING.md`, and `report/README.md`. The captured evidence files in `report/evidence/` were
+read but not modified.
 
-> **Honesty note:** numbered documents not in this revision's scope (`02`, `03`, `04`, `05`, `06`,
-> `12`, `14`, `16`, `18`, and `19`) were checked for file existence and link targets but were
-> **not line-audited again**. They may still describe earlier counts. In particular,
-> `18_BEGINNER_GUIDE.md` was written when only SSH and firewall existed and may still list 22
-> checks. No claim below says every older file was re-verified sentence by sentence.
+> **Honesty note:** in the follow-up review, documents `02`, `03`, `04`, `12`, `14`, `18`,
+> `CONTRIBUTING.md`, and `report/README.md` were checked specifically for module coverage and
+> stale counts. Their route counts, module lists, test tables, and beginner walkthrough now
+> describe all four active modules. Documents `05`, `06`, `16`, and `19` were spot-checked but not
+> rewritten sentence by sentence. No claim below says every file was re-verified line by line.
 
 Application source, package files, the database, frontend source, manifests, git state, and remotes
 were not edited. No code was changed and nothing was pushed. The evidence files were captured by a
@@ -274,9 +276,9 @@ Live results are captured in `report/evidence/live-summary.txt` and `report/evid
 
 | Limitation | Detail |
 | --- | --- |
-| Older files not line-audited | Documents 02–06, 12, 14, 16, 18, and 19 were not rewritten in this revision; stale counts may remain there. `CONTRIBUTING.md` and `report/EXECUTION_GUIDE.md` were also out of scope and still cite older test counts (44 backend / 7 frontend). |
+| Older files not line-audited | Documents `05`, `06`, `16`, and `19` were spot-checked but not rewritten line by line. Counts and module coverage in `02`, `03`, `04`, `12`, `14`, `18`, `CONTRIBUTING.md`, and `report/README.md` were corrected in the follow-up review. |
 | Frontend fixture wording | `overviewPage.test.jsx` and `settingsPage.test.jsx` still use two-module fixtures; the live app has four modules. |
-| Cosmetic page labels | SSH and Firewall headers still read `Module 1 of 2` / `Module 2 of 2` while the new pages read `Module 3 of 4` / `Module 4 of 4`. All routes work; only labels differ. |
+| Report examples | The JSON, CSV, and HTML samples in document `12` are illustrative and fictional; they show report structure, not live host data. |
 | README now in scope | `README.md` was updated in this revision to 45 checks, 11 permission checks, 90 backend tests, and the `findmnt` allow-list entry. |
 | Live verification is one host | On the development Parrot host: users 12 checks (7 pass, 1 warning, 4 errors), permissions 11 checks (8 pass, 2 warnings, 1 skipped). `PERM-011` is `SKIPPED`/INFO because Debian-family defaults omit `nosuid`/`nodev`; this is not a failure. No hashes appeared in responses. Evidence: `report/evidence/live-summary.txt` and `report/evidence/scan.json`. |
 | Heuristic scores | Scores are transparent rules of thumb, not certification or compliance results. |

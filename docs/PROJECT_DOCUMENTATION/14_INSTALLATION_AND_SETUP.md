@@ -308,15 +308,17 @@ All JSON endpoints use `{ "success": true, "data": ... }` on success and
 ## 9. Step 7 — Run your first audit
 
 1. Open <http://127.0.0.1:5173> (dev/launcher) or <http://127.0.0.1:4780> (production build).
-2. The sidebar offers seven pages: Overview, SSH Security, Firewall Security, Findings, Audit
-   History, Reports, and Settings. Details are in
+2. The sidebar offers nine pages: Overview, SSH Security, Firewall Security, Users & Privilege,
+   File Permissions, Findings, Audit History, Reports, and Settings. Details are in
    [11 — Frontend and UI](11_FRONTEND_AND_UI.md).
 3. Open **SSH Security** and click **Run read-only audit**. This calls
    `POST /api/audit/run/ssh` and then reloads the page.
 4. Open **Firewall Security** and click **Run read-only audit** (`POST /api/audit/run/firewall`).
-5. Return to **Overview** and click **Refresh**. The gauge, ten stat cards, module cards, severity
+5. Open **Users & Privilege** and **File Permissions** and run each audit the same way
+   (`POST /api/audit/run/users`, `POST /api/audit/run/permissions`).
+6. Return to **Overview** and click **Refresh**. The gauge, ten stat cards, module cards, severity
    chart, and recent audit table should now contain real results.
-6. Optional: open **Reports**, choose the completed audit, and download JSON, CSV, HTML, or PDF.
+7. Optional: open **Reports**, choose the completed audit, and download JSON, CSV, HTML, or PDF.
 
 Nothing in this sequence modifies SSH configuration, firewall rules, services, or files. The only
 write is to the local SQLite database (and to the `reports` directory when you export a report).
@@ -340,9 +342,9 @@ write is to the local SQLite database (and to the `reports` directory when you e
 
 ## 11. Privileges and safe scanning
 
-Run the app as your normal user. Some SSH and firewall files are readable only by root; when that
-happens, NixShield reports an error, skip, or not-applicable result with an explicit limitation —
-it never turns unreadable evidence into a pass.
+Run the app as your normal user. Some SSH, firewall, account, and file-permission evidence is
+readable only by root; when that happens, NixShield reports an error, skip, or not-applicable
+result with an explicit limitation — it never turns unreadable evidence into a pass.
 
 For a one-off complete scan with elevated read access:
 

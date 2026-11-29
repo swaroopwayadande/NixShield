@@ -95,7 +95,7 @@ export function FirewallPage() {
     <section className="mx-auto max-w-6xl">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <p className="text-xs uppercase tracking-[0.18em] text-cyan-300">Module 2 of 2</p>
+          <p className="text-xs uppercase tracking-[0.18em] text-cyan-300">Module 2 of 4</p>
           <h1 className="mt-1 text-2xl font-semibold text-white">Firewall Security</h1>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-300">
             Review the firewall implementation actually enforcing policy, default inbound treatment,

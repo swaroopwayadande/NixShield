@@ -49,19 +49,19 @@ JavaScript ES modules (`"type": "module"`).
 
 | Layer | Directory | Responsibility |
 | --- | --- | --- |
-| Routes | `backend/src/routes/` | 23 Express routes and strict Zod schemas |
+| Routes | `backend/src/routes/` | 27 Express routes and strict Zod schemas |
 | Middleware | `backend/src/middleware/` | Validation, errors, request logging, localhost guard |
 | Controllers | `backend/src/controllers/` | HTTP mapping, envelope responses, overview aggregate |
 | Services | `backend/src/services/` | Scan orchestration, system facts, report rendering |
 | Scanners | `backend/src/scanners/` | Read-only host inspection and text parsing |
-| Check engines | `backend/src/modules/` | Pure SSH and firewall check definitions |
+| Check engines | `backend/src/modules/` | Pure SSH, firewall, user/privilege, and file-permission check definitions |
 | Utils | `backend/src/utils/` | Command runner, scoring, redaction, path checks, responses |
 | Database | `backend/src/database/` | SQLite schema, WAL mode, row mapping |
 | Tests | `backend/tests/` | 12 files, 90 passing tests |
-| Pages | `frontend/src/pages/` | Overview, SSH, Firewall, Findings, History, Reports, Settings |
+| Pages | `frontend/src/pages/` | Overview, SSH, Firewall, Users & Privilege, File Permissions, Findings, History, Reports, Settings |
 | Components | `frontend/src/components/` | Gauges, charts, cards, badges |
 | API client | `frontend/src/services/api.js` | Axios client and envelope handling |
-| Tests | `frontend/src/test/` | 7 files, 7 passing tests |
+| Tests | `frontend/src/test/` | 9 files, 9 passing tests |
 
 ### Read the data flow first
 

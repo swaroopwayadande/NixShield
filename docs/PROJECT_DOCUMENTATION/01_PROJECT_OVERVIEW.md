@@ -129,7 +129,7 @@ decides whether and when to make changes, using the documented Linux concepts in
 | Reader | Why it is useful | What to read first |
 | --- | --- | --- |
 | Beginners learning Linux security | Shows real effective configuration and explains each conclusion in plain language. | [04](04_LINUX_FUNDAMENTALS.md), then this document. |
-| Students and hobbyists on Parrot, Kali, or Ubuntu | Provides a safe way to practise reading SSH and firewall state without modifying the host. | [01](01_PROJECT_OVERVIEW.md), [05](05_SSH_AUDITOR.md), [06](06_FIREWALL_AUDITOR.md). |
+| Students and hobbyists on Parrot, Kali, or Ubuntu | Provides a safe way to practise reading SSH, firewall, account, and file-permission state without modifying the host. | [01](01_PROJECT_OVERVIEW.md), [05](05_SSH_AUDITOR.md), [06](06_FIREWALL_AUDITOR.md), [20](20_USER_AUDITOR.md), [21](21_FILE_PERMISSIONS_AUDITOR.md). |
 | System administrators | Gives repeatable evidence, historical comparison, and exports for review. | [02](02_SYSTEM_ARCHITECTURE.md), [08](08_SECURITY_SCORING.md), [10](10_DATABASE_AND_HISTORY.md). |
 | Security reviewers and trainers | Provides a transparent scoring formula and stable check IDs that can be discussed and verified. | [07](07_FINDINGS_AND_SEVERITY.md), [08](08_SECURITY_SCORING.md). |
 | Developers extending the project | Documents the layers, file responsibilities, and test suites. | [02](02_SYSTEM_ARCHITECTURE.md), [03](03_PROJECT_STRUCTURE.md), [15](15_TESTING_AND_VERIFICATION.md). |

@@ -15,7 +15,7 @@
 Every detail in this document was verified against
 `backend/src/services/reportService.js`, `backend/src/utils/html.js`,
 `backend/src/controllers/apiController.js`, and the report assertions in `backend/tests/api.test.js`.
-The four HTTP endpoints are part of the 23-route reference in
+The four HTTP endpoints are part of the 27-route reference in
 [09 — Backend and API](09_BACKEND_AND_API.md); the stored data they read is described in
 [10 — Database and History](10_DATABASE_AND_HISTORY.md).
 
@@ -89,6 +89,12 @@ All four routes share the same controller function `report(format)`. A missing s
 after a scan does not regenerate an already-downloaded report, but the next download will show the
 new status and rescored value because reports are built from current database rows.
 
+**All four modules are included automatically.** When a scan runs the default module set, the
+`modules` object contains `ssh`, `firewall`, `users`, and `permissions`; the `findings` and
+`checks` arrays span all four. Reports do not filter by module, and a module that ran is never
+silently dropped. Modules that were disabled for a particular scan simply do not appear in
+`modules` and contribute no rows.
+
 ---
 
 ## 4. JSON export (raw document)
@@ -145,6 +151,18 @@ new status and rescored value because reports are built from current database ro
       "status": "completed",
       "findingCount": 1,
       "checks": { "total": 8, "passed": 7, "failed": 0 },
+      "limitations": []
+    },
+    "users": {
+      "status": "completed",
+      "findingCount": 2,
+      "checks": { "total": 12, "passed": 9, "failed": 0 },
+      "limitations": []
+    },
+    "permissions": {
+      "status": "completed",
+      "findingCount": 4,
+      "checks": { "total": 11, "passed": 8, "failed": 1 },
       "limitations": []
     }
   },
